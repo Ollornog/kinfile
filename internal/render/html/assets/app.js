@@ -121,7 +121,7 @@
     });
   });
 
-  var W = 184, H = 54, GX = 22, GY = 64, UNIT = W + GX;
+  var W = 196, H = 62, GX = 20, GY = 56, UNIT = W + GX;
   var up = 3, down = 2;
   var focus = (location.hash || "").slice(1);
   if (!P[focus]) focus = P[D.root] ? D.root : ids[0];
@@ -159,10 +159,12 @@
       var sym = p.h ? "" : (p.s === "m" ? "♂ " : p.s === "f" ? "♀ " : "");
       g.appendChild(el("title", {}, p.n + (p.y ? " (" + p.y + ")" : "")));
       g.appendChild(el("rect", { width: W, height: H, rx: 7 }));
-      var name = sym + p.n;
-      if (name.length > 25) name = name.slice(0, 24) + "…";
-      g.appendChild(el("text", { x: 10, y: 22 }, name));
-      if (p.y) g.appendChild(el("text", { x: 10, y: 41, "class": "y" }, p.y));
+      // Full name on up to two lines; only a third line's worth is cut.
+      var lines = wrap(sym + p.n, 27);
+      lines.forEach(function (line, i) {
+        g.appendChild(el("text", { x: 10, y: (lines.length > 1 ? 18 : 24) + i * 16 }, line));
+      });
+      if (p.y) g.appendChild(el("text", { x: 10, y: lines.length > 1 ? 53 : 45, "class": "y" }, p.y));
       nodes.appendChild(g);
       placed.push([x, y]);
     }
@@ -172,26 +174,39 @@
       link("M" + x1 + "," + y1 + "V" + my + "H" + x2 + "V" + y2, cls);
     }
 
-    // Ancestors: binary slots per generation.
-    var depthUsed = 0;
-    (function scan(id, g) {
-      if (g > depthUsed) depthUsed = g;
-      if (g >= up) return;
-      parentsOf(id).forEach(function (pr) { if (P[pr[0]]) scan(pr[0], g + 1); });
-    })(focus, 0);
-    var span = Math.pow(2, depthUsed) * UNIT;
-    (function anc(id, g, idx, x, y) {
-      if (g >= up) return;
-      var ps = parentsOf(id);
-      ps.forEach(function (pr, k) {
-        if (!P[pr[0]]) return;
-        var n = Math.pow(2, g + 1), slot = idx * 2 + (ps.length === 1 ? (P[pr[0]].s === "f" ? 1 : 0) : k);
-        var px = (slot + 0.5) * span / n - span / 2, py = -(g + 1) * (H + GY);
-        elbow(x, y - H / 2, px, py + H / 2, pr[1] && pr[1] !== "biological" ? "nonbio" : "");
-        node(pr[0], px, py);
-        anc(pr[0], g + 1, slot, px, py);
+    // Ancestors: each person gets as much width as its own ancestors need (at least one box), so
+    // missing ancestors leave no empty slots. The father's line goes left, the mother's right.
+    function known(id) { return parentsOf(id).filter(function (pr) { return P[pr[0]]; }); }
+    var ancCache = {};
+    function ancWidth(id, g) {
+      var key = id + "/" + g;
+      if (ancCache[key] != null) return ancCache[key];
+      var w = 0;
+      if (g < up) known(id).forEach(function (pr) { w += ancWidth(pr[0], g + 1); });
+      return (ancCache[key] = Math.max(1, w));
+    }
+    // Lay out bottom-up: a person stands centred between its own parents, a person without shown
+    // parents takes one box of width.
+    function lay(id, g, left) {
+      var t = { id: id, kids: [] }, start = left;
+      if (g < up) known(id).forEach(function (pr) {
+        var c = lay(pr[0], g + 1, left);
+        c.t = pr[1];
+        t.kids.push(c);
+        left += ancWidth(pr[0], g + 1) * UNIT;
       });
-    })(focus, 0, 0, 0, 0);
+      t.x = t.kids.length ? (t.kids[0].x + t.kids[t.kids.length - 1].x) / 2 : start + UNIT / 2;
+      return t;
+    }
+    var tree = lay(focus, 0, 0), shift = tree.x;
+    (function draw(t, g) {
+      t.kids.forEach(function (c) {
+        var px = c.x - shift, py = -(g + 1) * (H + GY);
+        elbow(t.x - shift, -g * (H + GY) - H / 2, px, py + H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
+        node(c.id, px, py);
+        draw(c, g + 1);
+      });
+    })(tree, 0);
 
     // Focus and partners (first right, second left, then alternating further out).
     node(focus, 0, 0);
@@ -266,14 +281,31 @@
     if (history.replaceState) history.replaceState(null, "", "#" + focus);
   }
 
-  var bbox = null;
+  // Breaks a name into at most two lines at spaces; an overlong second line ends with "…".
+  function wrap(s, max) {
+    if (s.length <= max) return [s];
+    var cut = s.lastIndexOf(" ", max);
+    if (cut <= 0) cut = max;
+    var rest = s.slice(cut).trim();
+    if (rest.length > max) rest = rest.slice(0, max - 1) + "…";
+    return [s.slice(0, cut), rest];
+  }
+
+  var bbox = null, MINK = 0.5;
   function fit(minX, maxX, minY, maxY) {
     bbox = [minX, maxX, minY, maxY];
     var cw = host.clientWidth || 800, ch = host.clientHeight || 600, pad = 30;
     var k = Math.min(1, (cw - pad) / (maxX - minX), (ch - pad) / (maxY - minY));
-    if (k < 0.35) {
-      k = 0.35;
-      zoom = { k: k, x: cw / 2, y: ch / 2 };
+    if (k < MINK) {
+      // Too wide to read as a whole: fill the height (readable), keep the focus person in the middle
+      // without leaving empty space at the sides; drag or zoom out for the rest.
+      k = Math.max(MINK, Math.min(1, (ch - pad) / (maxY - minY)));
+      var x = cw / 2;
+      x = Math.min(x, pad / 2 - k * minX);
+      x = Math.max(x, cw - pad / 2 - k * maxX);
+      var y = ch / 2 - k * (minY + maxY) / 2;
+      if (k * (maxY - minY) > ch - pad) y = ch / 2;
+      zoom = { k: k, x: x, y: y };
     } else {
       zoom = { k: k, x: cw / 2 - k * (minX + maxX) / 2, y: ch / 2 - k * (minY + maxY) / 2 };
     }

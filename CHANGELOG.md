@@ -15,6 +15,13 @@ All notable changes to this project are documented here. The format follows
   that record means. A hidden person's name right before their own reference (`Helga [P0071]`) is removed
   in the public edition, and a reference repeated right after itself is joined.
 
+### Changed
+
+- Tree view: ancestors take only the width they need instead of fixed binary slots, so missing ancestors
+  leave no empty space, and every person stands centred between its parents. Names wrap onto two lines
+  instead of being cut, boxes are larger, and a tree too wide for the screen fills the height at a readable
+  size around the focus person instead of shrinking to an unreadable overview.
+
 ### Fixed
 
 - A shared first name was no longer reported once the text referred to the visible namesake anywhere,
