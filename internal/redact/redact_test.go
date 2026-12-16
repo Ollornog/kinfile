@@ -29,6 +29,14 @@ func archive() *model.Archive {
 				Body: "Hugo met Lena and Anna. Annabelle is someone else, and so is anni. Anna-Weg is a street."},
 			{ID: "P0008", Name: model.Name{Given: "Otto", Surname: "Alt"}, Living: "false",
 				Body: "Otto knew Lena Alt well; Lena Alt's letters survive."},
+			{ID: "P0009", Name: model.Name{Given: "Ida", Surname: "Alt"}, Living: "false",
+				Body: "Ida wrote to Lena [P0004]. Later Lena [P0006] answered. Anna Muster [P0002] and [P0001] [P0001] stay apart from [P0006]."},
+			{ID: "P0010", Name: model.Name{Given: "Ute", Surname: "Alt"}, Living: "false",
+				Body: "Ute and Lena [P0006] met. Then Lena came alone."},
+			{ID: "P0011", Name: model.Name{Given: "Eva", Surname: "Alt"}, Living: "false", Names: map[string]string{"Lena": "P0004"},
+				Body: "Eva and Lena travelled; Lenas car broke. Lena [P0006] stayed."},
+			{ID: "P0012", Name: model.Name{Given: "Kai", Surname: "Alt"}, Living: "false", Names: map[string]string{"Lena": "P0006"},
+				Body: "Kai and Lena married."},
 			{ID: "P0005", Name: model.Name{Given: "Otto", Surname: "Muster"}, Living: "false",
 				Parents: []model.ParentRef{{ID: "P0001", Type: "adoptive", Sources: []string{"Q0001"}, Status: "probable",
 					Note: "Raised by Anna Beispiel <!-- private -->PARENT-PRIV<!-- /private -->"}}},
@@ -192,8 +200,23 @@ func TestAmbiguous(t *testing.T) {
 	}
 	// P0007 mentions Lena without referring to the visible Lena: reported. P0006 is Lena herself: not.
 	// P0008 writes "Lena Alt" each time, which is the visible Lena: not reported.
-	want := []string{"Lena@P0007=P0004"}
+	// P0009 writes a reference after each Lena; P0010 does once, but its second Lena is bare: reported.
+	// P0011 and P0012 say in their names map whom Lena means.
+	want := []string{"Lena@P0007=P0004", "Lena@P0010=P0004"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("Ambiguous = %v, want %v", got, want)
+	}
+}
+
+func TestNamesNextToReferenceAndNamesMap(t *testing.T) {
+	pub := Public(archive())
+	if b := pub.Person("P0009").Body; b != "Ida wrote to [P0004]. Later Lena [P0006] answered. [P0002] and [P0001] stay apart from [P0006]." {
+		t.Errorf("name before the hidden person's reference: %q", b)
+	}
+	if b := pub.Person("P0011").Body; b != "Eva and [P0004] travelled; [P0004] car broke. Lena [P0006] stayed." {
+		t.Errorf("names map to a hidden person: %q", b)
+	}
+	if b := pub.Person("P0012").Body; b != "Kai and Lena married." {
+		t.Errorf("names map to a visible person: %q", b)
 	}
 }

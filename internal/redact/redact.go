@@ -74,10 +74,16 @@ func Public(a *model.Archive) *model.Archive {
 		keptSource[s.ID] = true
 	}
 	nameScrub := nameScrubber(a, hidden)
-	firstScrub := newFirstNameIndex(a, hidden).scrubber()
+	ix := newFirstNameIndex(a, hidden)
+	refScrub := refScrubber(a, hidden)
+	firstScrub := ix.scrubber()
 	dateScrub := dateScrubber(a, hidden)
-	names := func(s string) string { return dateScrub(firstScrub(nameScrub(s))) }
-	text := func(s string) string { return names(StripPrivate(s)) }
+	// scrub returns the text filters for one record; names is the record's names map.
+	scrub := func(names map[string]string) (func(string) string, func(string) string) {
+		mapScrub := mapScrubber(names, hidden)
+		n := func(s string) string { return dateScrub(firstScrub(mapScrub(refScrub(nameScrub(s))))) }
+		return n, func(s string) string { return n(StripPrivate(s)) }
+	}
 
 	for _, p := range a.People {
 		if r, ok := hidden[p.ID]; ok {
@@ -85,6 +91,7 @@ func Public(a *model.Archive) *model.Archive {
 				Parents: parents(p.Parents, nil), Redacted: r})
 			continue
 		}
+		_, text := scrub(p.Names)
 		q := *p
 		q.Name.Aka = append([]string(nil), p.Name.Aka...)
 		q.Parents = parents(p.Parents, text)
@@ -105,6 +112,7 @@ func Public(a *model.Archive) *model.Archive {
 			out.WithheldFamilies[f.ID] = true
 			continue
 		}
+		_, text := scrub(f.Names)
 		g := *f
 		g.Partners = append([]string(nil), f.Partners...)
 		// Dates of a couple with a living or private partner are personal data of that partner.
@@ -121,6 +129,7 @@ func Public(a *model.Archive) *model.Archive {
 		if !keptSource[s.ID] {
 			continue
 		}
+		names, text := scrub(s.Names)
 		t := *s
 		t.URLs = append([]string(nil), s.URLs...)
 		t.People = append([]string(nil), s.People...)
@@ -148,6 +157,7 @@ func Public(a *model.Archive) *model.Archive {
 		if pg.Section == "research" || pg.Private {
 			continue
 		}
+		names, text := scrub(pg.Names)
 		q := *pg
 		q.Body = text(pg.Body)
 		q.Title = names(pg.Title)

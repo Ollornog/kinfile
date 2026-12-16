@@ -99,6 +99,7 @@ func Run(r *load.Result) []Finding {
 	c.textRefs(r)
 	c.forbiddenChars(r)
 	c.publicFirstNames()
+	c.namesMaps()
 	sortFindings(c.findings)
 	return c.findings
 }
@@ -434,6 +435,34 @@ func (c *checker) textRefs(r *load.Result) {
 				}
 			}
 		}
+	}
+}
+
+// namesMaps checks that every names map points at a known person.
+func (c *checker) namesMaps() {
+	check := func(kind, id, file string, names map[string]string) {
+		words := make([]string, 0, len(names))
+		for w := range names {
+			words = append(words, w)
+		}
+		sort.Strings(words)
+		for _, w := range words {
+			if c.a.Person(names[w]) == nil {
+				c.add(Error, "unknown_ref", kind, id, file, names[w], "names ("+w+")")
+			}
+		}
+	}
+	for _, p := range c.a.People {
+		check("person", p.ID, p.Path, p.Names)
+	}
+	for _, f := range c.a.Families {
+		check("family", f.ID, f.Path, f.Names)
+	}
+	for _, s := range c.a.Sources {
+		check("source", s.ID, s.Path, s.Names)
+	}
+	for _, pg := range c.a.Pages {
+		check("other", "", pg.Path, pg.Names)
 	}
 }
 

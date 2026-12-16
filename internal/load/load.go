@@ -233,8 +233,9 @@ func (r *Result) files(dir string) []string {
 }
 
 type pageFront struct {
-	Title   string `yaml:"title"`
-	Private bool   `yaml:"private"`
+	Title   string            `yaml:"title"`
+	Private bool              `yaml:"private"`
+	Names   map[string]string `yaml:"names"`
 }
 
 func (r *Result) loadPages(dir, section string) error {
@@ -271,7 +272,7 @@ func (r *Result) loadPages(dir, section string) error {
 				// Unreadable front matter: treat the page as private so it never leaks.
 				pf.Private = true
 			}
-			pg.Title, pg.Private = pf.Title, pf.Private
+			pg.Title, pg.Private, pg.Names = pf.Title, pf.Private, pf.Names
 		}
 		pg.Body = string(body)
 		if pg.Title == "" {
