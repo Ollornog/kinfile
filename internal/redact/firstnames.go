@@ -138,6 +138,55 @@ func (ix *firstNameIndex) scrubber() func(string) string {
 	}
 }
 
+// refScrubber removes a hidden person's first name written right before that person's own
+// reference: "Helga [P0071]" becomes "[P0071]", which the site renders as a placeholder.
+func refScrubber(a *model.Archive, hidden map[string]string) func(string) string {
+	var res []*regexp.Regexp
+	for _, p := range a.People {
+		if _, h := hidden[p.ID]; !h {
+			continue
+		}
+		for _, w := range nameWords(p, false) {
+			res = append(res, regexp.MustCompile(`(^|[^\p{L}\p{N}-])`+regexp.QuoteMeta(w)+
+				`(?:s|'s|’s)?[ \t]*(\[`+p.ID+`\])`))
+		}
+	}
+	return func(s string) string {
+		for _, re := range res {
+			s = re.ReplaceAllString(s, "${1}${2}")
+		}
+		return s
+	}
+}
+
+// mapScrubber applies a record's names map: a bare name that the map gives to a hidden person
+// becomes that person's reference.
+func mapScrubber(names map[string]string, hidden map[string]string) func(string) string {
+	var res []*regexp.Regexp
+	var repls []string
+	words := make([]string, 0, len(names))
+	for w := range names {
+		words = append(words, w)
+	}
+	sort.Strings(words)
+	for _, w := range words {
+		id := names[w]
+		if _, h := hidden[id]; !h || strings.TrimSpace(w) == "" {
+			continue
+		}
+		res = append(res, wordRe(w))
+		repls = append(repls, "${1}["+id+"]${2}")
+	}
+	return func(s string) string {
+		for i, re := range res {
+			for k := 0; k < 2; k++ {
+				s = re.ReplaceAllString(s, repls[i])
+			}
+		}
+		return s
+	}
+}
+
 // Mention is a word in the public edition that names a hidden person but was kept, because a
 // visible person has the same name.
 type Mention struct {
@@ -149,9 +198,11 @@ type Mention struct {
 }
 
 // Ambiguous lists the first names of hidden persons that stay in the public edition because a
-// visible person has the same name. A text that refers to the visible namesake ([P0049]) is taken
-// to mean that person and is not listed, and so is a mention written next to another name of the
-// namesake ("Julius Alexander", "Klaus Brunthaler").
+// visible person has the same name. Each mention is judged on its own; it counts as resolved if
+//   - the record's names map says whom the name means,
+//   - a reference follows it ("Klaus [P0049]"),
+//   - it stands next to another name of the visible namesake ("Julius Alexander", "Klaus Brunthaler"),
+//   - or the record is the visible namesake's own.
 func Ambiguous(a *model.Archive) []Mention {
 	hidden := map[string]string{}
 	for _, p := range a.People {
@@ -168,29 +219,15 @@ func Ambiguous(a *model.Archive) []Mention {
 		words = append(words, w)
 	}
 	sort.Strings(words)
-	res := map[string]*regexp.Regexp{}
-	for _, w := range words {
-		res[w] = wordRe(w)
-	}
 	pub := Public(a)
 	var out []Mention
-	scan := func(kind, id, path string, texts ...string) {
+	scan := func(kind, id, path string, names map[string]string, texts ...string) {
 		all := strings.Join(texts, "\n")
 		for _, w := range words {
-			if !res[w].MatchString(all) {
+			if _, ok := names[w]; ok || model.Contains(ix.visible[w], id) {
 				continue
 			}
-			namesake := false
-			for _, v := range ix.visible[w] {
-				if strings.Contains(all, "["+v+"]") || v == id {
-					namesake = true
-					break
-				}
-			}
-			if !namesake && ix.allBesideNamesake(all, w) {
-				namesake = true
-			}
-			if !namesake {
+			if ix.unresolved(all, w) {
 				out = append(out, Mention{Word: w, Hidden: ix.ambiguous[w], Kind: kind, ID: id, Path: path})
 			}
 		}
@@ -206,22 +243,40 @@ func Ambiguous(a *model.Archive) []Mention {
 		for _, pr := range p.Parents {
 			texts = append(texts, pr.Note)
 		}
-		scan("person", p.ID, "", texts...)
+		scan("person", p.ID, "", p.Names, texts...)
 	}
 	for _, f := range pub.Families {
 		texts := []string{f.Body}
 		for _, e := range f.Events {
 			texts = append(texts, e.Note, e.Value)
 		}
-		scan("family", f.ID, "", texts...)
+		scan("family", f.ID, "", f.Names, texts...)
 	}
 	for _, s := range pub.Sources {
-		scan("source", s.ID, "", s.Body, s.Title, s.Citation, s.Author, s.Repository, s.CallNumber, s.Rights.Note)
+		scan("source", s.ID, "", s.Names, s.Body, s.Title, s.Citation, s.Author, s.Repository, s.CallNumber, s.Rights.Note)
 	}
 	for _, pg := range pub.Pages {
-		scan("page", "", pg.Path, pg.Body, pg.Title)
+		scan("page", "", pg.Path, pg.Names, pg.Body, pg.Title)
 	}
 	return out
+}
+
+var refAfter = regexp.MustCompile(`^(?:s|'s|’s)?[ \t]*\[(P\d{4})\]`)
+
+// unresolved reports whether s mentions w at least once without a following reference and not
+// next to another name of a visible person called w.
+func (ix *firstNameIndex) unresolved(s, w string) bool {
+	for _, loc := range wordRe(w).FindAllStringIndex(s, -1) {
+		start := loc[0] + strings.Index(s[loc[0]:loc[1]], w)
+		end := start + len(w)
+		if refAfter.MatchString(s[end:]) {
+			continue
+		}
+		if !ix.besideNamesake(s, w, start, end) {
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -229,35 +284,22 @@ var (
 	firstWord = regexp.MustCompile(`^(?:s|'s|’s)?[ \t]+([\p{L}'’-]+)`)
 )
 
-// allBesideNamesake reports whether every mention of w in s stands next to another name word of a
-// visible person called w, so that the text plainly means that person.
-func (ix *firstNameIndex) allBesideNamesake(s, w string) bool {
-	locs := wordRe(w).FindAllStringIndex(s, -1)
-	if len(locs) == 0 {
-		return false
+// besideNamesake reports whether the mention s[start:end] of w stands next to another name word
+// of a visible person called w, so that it plainly means that person.
+func (ix *firstNameIndex) besideNamesake(s, w string, start, end int) bool {
+	var before, after string
+	if m := lastWord.FindStringSubmatch(s[:start]); m != nil {
+		before = m[1]
 	}
-	for _, loc := range locs {
-		// The match includes one boundary character on each side; find the word itself.
-		start := loc[0] + strings.Index(s[loc[0]:loc[1]], w)
-		end := start + len(w)
-		var before, after string
-		if m := lastWord.FindStringSubmatch(s[:start]); m != nil {
-			before = m[1]
-		}
-		if m := firstWord.FindStringSubmatch(s[end:]); m != nil {
-			after = m[1]
-		}
-		beside := false
-		for _, v := range ix.visible[w] {
-			for _, o := range ix.words[v] {
-				if o != w && (o == before || o == after || o+"s" == after || o+"'s" == after || o+"’s" == after) {
-					beside = true
-				}
+	if m := firstWord.FindStringSubmatch(s[end:]); m != nil {
+		after = m[1]
+	}
+	for _, v := range ix.visible[w] {
+		for _, o := range ix.words[v] {
+			if o != w && (o == before || o == after || o+"s" == after || o+"'s" == after || o+"’s" == after) {
+				return true
 			}
 		}
-		if !beside {
-			return false
-		}
 	}
-	return true
+	return false
 }

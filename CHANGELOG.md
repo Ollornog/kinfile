@@ -11,6 +11,14 @@ All notable changes to this project are documented here. The format follows
 - Public edition: single first names, call names and one-word aliases of hidden persons are replaced in
   free text. A name shared with a visible person is kept and reported by `kinfile check`
   (`first_name_public`) unless the text plainly means the visible namesake.
+- `names` map in the front matter of persons, families, sources and pages: says whom a bare first name in
+  that record means. A hidden person's name right before their own reference (`Helga [P0071]`) is removed
+  in the public edition.
+
+### Fixed
+
+- A shared first name was no longer reported once the text referred to the visible namesake anywhere,
+  although other mentions in the same text could mean the hidden person; mentions are now judged one by one.
 - Browser test for the site script (`tests/test_browser.py`, part of `scripts/check.sh` and the CI): builds the
   test archive, opens the internal and public edition headless from `file://` and checks the clickable tree, the
   search, the lightbox, the console, that no request leaves `file://`, and that living people stay placeholders.

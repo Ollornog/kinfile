@@ -190,6 +190,9 @@ func TestRules(t *testing.T) {
 		{"other without label", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "events:", "events:\n  - {type: other, sources: [Q0001]}")}, "other_no_label", Notice},
 		{"first name shared with visible person", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": rep(p1, "Text about", "Max visited. Text about"),
 			"people/P0004_alt-max_1880-1950/index.md": maxAlt}, "first_name_public", Notice},
+		{"names map with unknown person", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": rep(p1, "living: false", "living: false\nnames: {Max: P0099}")}, "unknown_ref", Error},
+		{"name next to visible namesake's reference elsewhere is no excuse", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": rep(p1, "Text about", "Max [P0004] came. Later Max left. Text about"),
+			"people/P0004_alt-max_1880-1950/index.md": maxAlt}, "first_name_public", Notice},
 		{"root person missing", map[string]string{"kinfile.yaml": "root_person: P0999\n"}, "root_person", Error},
 	}
 	for _, tt := range tests {
@@ -230,6 +233,8 @@ func TestRulesNegative(t *testing.T) {
 		{"two residences are no conflict", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "events:", "events:\n  - {type: residence, date: 1950, sources: [Q0001]}\n  - {type: residence, date: 1960, sources: [Q0001]}", 1)}, "conflict"},
 		{"parent link with source", nil, "parent_no_source"},
 		{"first name only of hidden person (redacted, no notice)", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(p1, "Text about", "Max visited. Text about", 1)}, "first_name_public"},
+		{"names map decides", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(strings.Replace(p1, "Text about", "Max visited. Text about", 1), "living: false", "living: false\nnames: {Max: P0004}", 1),
+			"people/P0004_alt-max_1880-1950/index.md": maxAlt}, "first_name_public"},
 		{"text refers to visible namesake", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(p1, "Text about", "Max [P0004] visited. Text about", 1),
 			"people/P0004_alt-max_1880-1950/index.md": maxAlt}, "first_name_public"},
 		{"citation with page is valid", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "sources: [Q0001]", `sources: ["Q0001: Taufbuch S. 4, Nr. 7"]`, 1)}, "bad_citation"},

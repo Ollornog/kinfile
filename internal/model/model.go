@@ -141,6 +141,9 @@ type Person struct {
 	FamilySearch string      `yaml:"familysearch"`
 	Parents      []ParentRef `yaml:"parents"`
 	Events       []Event     `yaml:"events"`
+	// Names says whom a bare first name in this record's texts means, e.g. {Klaus: P0049}. The
+	// public edition replaces such a name by the reference if that person is hidden.
+	Names map[string]string `yaml:"names"`
 
 	// Body is the Markdown text after the front matter.
 	Body string `yaml:"-"`
@@ -209,6 +212,9 @@ type Family struct {
 	Type     string   `yaml:"type"`
 	Private  bool     `yaml:"private"`
 	Events   []Event  `yaml:"events"`
+	// Names says whom a bare first name in this record's texts means, e.g. {Klaus: P0049}. The
+	// public edition replaces such a name by the reference if that person is hidden.
+	Names map[string]string `yaml:"names"`
 
 	Body string `yaml:"-"`
 	Path string `yaml:"-"`
@@ -247,6 +253,9 @@ type Source struct {
 	Rights     Rights   `yaml:"rights"`
 	Private    bool     `yaml:"private"`
 	Received   string   `yaml:"received"`
+	// Names says whom a bare first name in this record's texts means, e.g. {Klaus: P0049}. The
+	// public edition replaces such a name by the reference if that person is hidden.
+	Names map[string]string `yaml:"names"`
 
 	Body string `yaml:"-"`
 	Path string `yaml:"-"`
@@ -271,6 +280,7 @@ type Page struct {
 	Title   string
 	Private bool
 	Body    string
+	Names   map[string]string
 }
 
 // Archive is a loaded archive.

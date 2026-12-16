@@ -106,6 +106,9 @@ Status: `confirmed` (a source states it), `probable` (sources agree, none states
 apply to parent links; a link without a source is reported as missing evidence.
 Contradicting facts are separate events; one gets `preferred: true`.
 
+`names` (person, family, source or page front matter) maps a bare first name in that record's texts to a
+person, for names that several persons share: `names: {Klaus: P0049, Helga: P0071}`.
+
 Text references: `[P0016]`, `[F0010]`, `[Q0101]`, `[Q0101: p. 4]`; markers `[H]` (hypothesis) and `[?]` (open).
 Private passages: `<!-- private -->` … `<!-- /private -->`.
 
@@ -168,8 +171,11 @@ follow the same rules:
   free text (`1940-07-11`, `11.07.1940`) become `[…]`;
 - single first names, call names and one-word aliases of hidden persons are replaced too (whole words, case
   sensitive, also `Brittas`/`Jim's`; a hyphen binds, so `Klaus-Dieter` stays). A name that a visible person
-  also has is kept, because replacing it would hit that person; `kinfile check` lists each such text unless
-  it refers to the namesake (`[P0049]`) or writes the name next to another of the namesake's names;
+  also has is kept, because replacing it would hit that person. Such a name is resolved per mention: a name
+  right before a reference (`Helga [P0071]`) goes with that reference (and disappears if the person is
+  hidden), a name next to another name of the visible namesake (`Klaus Brunthaler`) means that person, and a
+  record's `names` map (`names: {Klaus: P0049, Helga: P0071}`) says whom its bare mentions mean. `kinfile
+  check` lists every record with a mention none of this resolves;
 - files are copied under neutral names (`files/<ID>/…`), so folder names never appear.
 
 A test builds the bundled fictional archive (`testdata/archive`) and searches every output file, including the

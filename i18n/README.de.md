@@ -107,6 +107,9 @@ ausdrücklich), `reported` (erzählt, sekundär), `hypothesis`, `uncertain` (ung
 abgeleitet. Dieselben Felder gelten für Elternverweise; ohne Quelle erscheinen sie in den Meldungen als fehlender Beleg.
 Widersprüchliche Angaben sind getrennte Ereignisse; eines bekommt `preferred: true`.
 
+`names` (im Kopf von Person, Familie, Quelle oder Seite) ordnet einen bloßen Vornamen in den Texten dieses
+Datensatzes einer Person zu, für Namen, die mehrere tragen: `names: {Klaus: P0049, Helga: P0071}`.
+
 Textverweise: `[P0016]`, `[F0010]`, `[Q0101]`, `[Q0101: S. 4]`; Markierungen `[H]` (Hypothese) und `[?]` (offen).
 Private Passagen: `<!-- private -->` … `<!-- /private -->`.
 
@@ -173,8 +176,10 @@ GEDCOM und zip folgen denselben Regeln:
 - einzelne Vornamen, Rufnamen und einwortige Aliasse geschwärzter Personen werden ebenfalls ersetzt (ganze
   Wörter, Groß- und Kleinschreibung zählt, auch `Brittas`/`Jim's`; der Bindestrich bindet, `Klaus-Dieter` bleibt).
   Trägt eine sichtbare Person denselben Namen, bleibt er stehen, weil die Ersetzung sie mit träfe;
-  `kinfile check` meldet dann jede solche Stelle, außer der Text verweist auf die sichtbare Person (`[P0049]`)
-  oder schreibt den Namen neben einem weiteren Namen von ihr;
+  geklärt wird je Erwähnung: Ein Name direkt vor einem Verweis (`Helga [P0071]`) gehört zu diesem Verweis (und
+  verschwindet, wenn die Person geschwärzt ist), ein Name neben einem weiteren Namen der sichtbaren Person
+  (`Klaus Brunthaler`) meint sie, und das Feld `names` eines Datensatzes (`names: {Klaus: P0049, Helga: P0071}`)
+  sagt, wen bloße Erwähnungen dort meinen. `kinfile check` meldet jeden Datensatz mit einer ungeklärten Erwähnung;
 - Dateien werden unter neutralen Namen (`files/<ID>/…`) kopiert, Ordnernamen erscheinen nie.
 
 Ein Test baut das mitgelieferte, frei erfundene Archiv (`testdata/archive`) öffentlich und durchsucht jede
