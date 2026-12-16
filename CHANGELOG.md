@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows
   (`first_name_public`) unless the text plainly means the visible namesake.
 - `names` map in the front matter of persons, families, sources and pages: says whom a bare first name in
   that record means. A hidden person's name right before their own reference (`Helga [P0071]`) is removed
-  in the public edition.
+  in the public edition, and a reference repeated right after itself is joined.
 
 ### Fixed
 

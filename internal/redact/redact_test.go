@@ -30,7 +30,7 @@ func archive() *model.Archive {
 			{ID: "P0008", Name: model.Name{Given: "Otto", Surname: "Alt"}, Living: "false",
 				Body: "Otto knew Lena Alt well; Lena Alt's letters survive."},
 			{ID: "P0009", Name: model.Name{Given: "Ida", Surname: "Alt"}, Living: "false",
-				Body: "Ida wrote to Lena [P0004]. Later Lena [P0006] answered."},
+				Body: "Ida wrote to Lena [P0004]. Later Lena [P0006] answered. Anna Muster [P0002] and [P0001] [P0001] stay apart from [P0006]."},
 			{ID: "P0010", Name: model.Name{Given: "Ute", Surname: "Alt"}, Living: "false",
 				Body: "Ute and Lena [P0006] met. Then Lena came alone."},
 			{ID: "P0011", Name: model.Name{Given: "Eva", Surname: "Alt"}, Living: "false", Names: map[string]string{"Lena": "P0004"},
@@ -210,7 +210,7 @@ func TestAmbiguous(t *testing.T) {
 
 func TestNamesNextToReferenceAndNamesMap(t *testing.T) {
 	pub := Public(archive())
-	if b := pub.Person("P0009").Body; b != "Ida wrote to [P0004]. Later Lena [P0006] answered." {
+	if b := pub.Person("P0009").Body; b != "Ida wrote to [P0004]. Later Lena [P0006] answered. [P0002] and [P0001] stay apart from [P0006]." {
 		t.Errorf("name before the hidden person's reference: %q", b)
 	}
 	if b := pub.Person("P0011").Body; b != "Eva and [P0004] travelled; [P0004] car broke. Lena [P0006] stayed." {

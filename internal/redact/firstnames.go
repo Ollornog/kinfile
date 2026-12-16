@@ -155,7 +155,28 @@ func refScrubber(a *model.Archive, hidden map[string]string) func(string) string
 		for _, re := range res {
 			s = re.ReplaceAllString(s, "${1}${2}")
 		}
-		return s
+		return collapseRefs(s)
+	}
+}
+
+var refPair = regexp.MustCompile(`\[(P\d{4})\][ \t]*\[(P\d{4})\]`)
+
+// collapseRefs joins a reference repeated right after itself: replacing "Helga Schenk" in
+// "Helga Schenk [P0071]" leaves "[P0071] [P0071]".
+func collapseRefs(s string) string {
+	for {
+		changed := false
+		s = refPair.ReplaceAllStringFunc(s, func(m string) string {
+			sm := refPair.FindStringSubmatch(m)
+			if sm[1] == sm[2] {
+				changed = true
+				return "[" + sm[1] + "]"
+			}
+			return m
+		})
+		if !changed {
+			return s
+		}
 	}
 }
 
