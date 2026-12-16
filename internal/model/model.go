@@ -170,22 +170,40 @@ func (p *Person) BirthName() string {
 
 // DisplayName returns "Given Surname".
 func (p *Person) DisplayName() string {
-	s := strings.TrimSpace(p.Name.Given + " " + p.Name.Surname)
+	s := strings.TrimSpace(p.Name.Given + " " + p.LineName())
 	if s == "" {
 		return p.ID
 	}
 	return s
 }
 
-// SortName returns "Surname, Given" for sorting and lists.
+// LineName is the surname a person is filed under, as genealogy does: the birth surname where one is given,
+// otherwise the surname.
+func (p *Person) LineName() string {
+	if p.Name.BirthSurname != "" {
+		return p.Name.BirthSurname
+	}
+	return p.Name.Surname
+}
+
+// MarriedName returns the surname when it differs from the birth surname, otherwise "".
+func (p *Person) MarriedName() string {
+	if p.Name.BirthSurname != "" && p.Name.Surname != "" && p.Name.Surname != p.Name.BirthSurname {
+		return p.Name.Surname
+	}
+	return ""
+}
+
+// SortName returns "Surname, Given" for sorting and lists, with the birth surname (LineName).
 func (p *Person) SortName() string {
-	if p.Name.Surname == "" {
+	sur := p.LineName()
+	if sur == "" {
 		return p.Name.Given
 	}
 	if p.Name.Given == "" {
-		return p.Name.Surname
+		return sur
 	}
-	return p.Name.Surname + ", " + p.Name.Given
+	return sur + ", " + p.Name.Given
 }
 
 // MainEvent returns the preferred (or first) event of the given type, or nil.

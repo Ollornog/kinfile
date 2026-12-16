@@ -31,7 +31,7 @@
 <div class="table-wrap"><table id="people-table" class="list sortable">
 <thead><tr><th data-sort="text">{{t "ui.id"}}</th><th data-sort="text">{{t "ui.name"}}</th><th data-sort="num">{{t "ui.born"}}</th><th data-sort="text">{{t "ui.place"}}</th><th data-sort="num">{{t "ui.died"}}</th><th data-sort="text">{{t "ui.place"}}</th></tr></thead>
 <tbody>
-{{range .Data}}<tr><td>{{.P.ID}}</td><td data-v="{{.SortName}}"><a href="{{.P.ID}}.html">{{.P.SortName}}</a>{{if .P.Name.BirthSurname}} <span class="muted">({{t "ui.birthname"}} {{.P.Name.BirthSurname}})</span>{{end}}</td><td data-v="{{.BirthKey}}">{{.Birth}}</td><td>{{.BirthPlace}}</td><td data-v="{{.DeathKey}}">{{.Death}}</td><td>{{.DeathPlace}}</td></tr>
+{{range .Data}}<tr><td>{{.P.ID}}</td><td data-v="{{.SortName}}"><a href="{{.P.ID}}.html">{{.P.SortName}}</a>{{if .P.MarriedName}} <span class="muted">({{t "ui.married"}} {{.P.MarriedName}})</span>{{end}}</td><td data-v="{{.BirthKey}}">{{.Birth}}</td><td>{{.BirthPlace}}</td><td data-v="{{.DeathKey}}">{{.Death}}</td><td>{{.DeathPlace}}</td></tr>
 {{end}}
 </tbody></table></div>
 {{template "foot" .}}{{end}}
@@ -44,6 +44,7 @@
     <dt>{{t "ui.id"}}</dt><dd>{{$p.ID}}</dd>
     {{if $p.Name.Call}}<dt>{{t "ui.callname"}}</dt><dd>{{$p.Name.Call}}</dd>{{end}}
     {{if $p.Name.BirthSurname}}<dt>{{t "ui.birthname"}}</dt><dd>{{$p.Name.BirthSurname}}</dd>{{end}}
+    {{if $p.MarriedName}}<dt>{{t "ui.marriedname"}}</dt><dd>{{$p.MarriedName}}</dd>{{end}}
     {{if $p.Name.Aka}}<dt>{{t "ui.aka"}}</dt><dd>{{range $i, $a := $p.Name.Aka}}{{if $i}}, {{end}}{{$a}}{{end}}</dd>{{end}}
     <dt>{{t "ui.sex"}}</dt><dd>{{sex $p.Sex}}</dd>
     <dt>{{t "ui.status"}}</dt><dd>{{living $p.Living}}{{if $p.Private}} · 🔒 {{t "ui.privateev"}}{{end}}</dd>

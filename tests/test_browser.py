@@ -78,12 +78,16 @@ async def internal_tree_and_search(b, base: str, urls: list) -> None:
         r.check("the info panel follows", "Heinrich" in await page.js("document.querySelector('#tree-info h2').textContent"))
 
     async with page.failing("intern-search"):
-        await type_into(page, "#tree-search", "gertrud zinnober")  # the birth name sits in the search key, not in the label
+        await type_into(page, "#tree-search", "gertrud brömmel")  # the married name sits in the search key, not in the label
         await page.until("document.querySelectorAll('#tree-results button').length > 0", "the search finds nobody")
         r.check("search finds a person by name", "Gertrud" in await page.js("document.querySelector('#tree-results button').textContent"))
         await page.key("Enter")
         await page.until("document.querySelector('#tree g.node.focus').getAttribute('data-id') === 'P0004'",
                          "the search hit does not open the person")
+        label = await page.js("document.querySelector('#tree g.node.focus text').textContent")
+        r.check("the tree shows a woman under her birth name", label.endswith("Gertrud Zinnober"), label)
+        names = await page.js("(document.querySelector('#tree-info .names') || {}).textContent || ''")
+        r.check("the details list the other names", "Brömmel" in names and "Zinnober" in names, names)
         await click(page, "#tree-info a.button")
         await page.until("location.pathname.endsWith('/P0004.html')", "the link to the person's page leads elsewhere")
         await page.until("document.readyState === 'complete'")

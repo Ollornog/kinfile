@@ -24,17 +24,17 @@ Erzeugt von `kinfile check`. Nicht von Hand ändern; die Dateien korrigieren und
 #### [P0005 Brömmel, Klaus-Dieter](<personen/P0005_broemmel-klaus-dieter_1940-2010/index.md>)
 
 - ⚠️ Elternbeziehung zu Heinrich Brömmel (P0003) ohne Quelle
-- ⚠️ Elternbeziehung zu Gertrud Brömmel (P0004) ohne Quelle
+- ⚠️ Elternbeziehung zu Gertrud Zinnober (P0004) ohne Quelle
 
 #### [P0007 Brömmel, Jasper](<personen/P0007_broemmel-jasper_1968-/index.md>)
 
 - ⚠️ Elternbeziehung zu Klaus-Dieter Brömmel (P0005) ohne Quelle
-- ⚠️ Elternbeziehung zu Hannelore Brömmel (P0006) ohne Quelle
+- ⚠️ Elternbeziehung zu Hannelore Morgenroth (P0006) ohne Quelle
 
 #### [P0009 Brömmel, Ottilie](<personen/P0009_broemmel-ottilie_1908-x/index.md>)
 
 - ⚠️ Elternbeziehung zu Friedrich Wilhelm Brömmel (P0001) ohne Quelle
-- ⚠️ Elternbeziehung zu Auguste Brömmel (P0002) ohne Quelle
+- ⚠️ Elternbeziehung zu Auguste Quastenberg (P0002) ohne Quelle
 - ⚠️ Taufe 20.09.1908 ohne Quelle
 - ⚠️ Pflichtereignis fehlt: Tod
 
@@ -42,11 +42,11 @@ Erzeugt von `kinfile check`. Nicht von Hand ändern; die Dateien korrigieren und
 
 ### Personen
 
-#### [P0002 Brömmel, Auguste](<personen/P0002_quastenberg-auguste_1885-x/index.md>)
+#### [P0002 Quastenberg, Auguste](<personen/P0002_quastenberg-auguste_1885-x/index.md>)
 
 - ℹ️ Verbotenes Zeichen U+2013 in Zeile 22
 
-#### [P0004 Brömmel, Gertrud](<personen/P0004_zinnober-gertrud_1910-1999/index.md>)
+#### [P0004 Zinnober, Gertrud](<personen/P0004_zinnober-gertrud_1910-1999/index.md>)
 
 - ℹ️ Name "P0004_zinnober-gertrud_1910-1999", erwartet "P0004_zinnober-gertrud_1910-1990" (kinfile fix-names)
 

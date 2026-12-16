@@ -71,6 +71,7 @@ lint:
 ---
 id: P0003
 name: {given: Friedrich August, call: Fritz, surname: Brömmel, birth_surname: , aka: []}
+                         # birth_surname wird, wenn gesetzt, angezeigt und sortiert (Ehename: surname)
 sex: m                   # m | f | u
 living: false            # false | true | unknown (alles außer false gilt als lebend)
 private: false
