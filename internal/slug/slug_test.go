@@ -75,6 +75,10 @@ func TestFamilyAndSource(t *testing.T) {
 	if got := Source(s, "Q0101_new"); got != "1884_heiratseintrag-talheim-nr-512-1884" {
 		t.Errorf("Source from title: %q", got)
 	}
+	// The folder that `kinfile new source` creates carries a placeholder, not a short title.
+	if got := Source(s, "Q0101_x_new"); got != "1884_heiratseintrag-talheim-nr-512-1884" {
+		t.Errorf("Source(new folder) = %q", got)
+	}
 	if got := Source(&model.Source{Title: "Foto"}, "Q0001_x_foto"); got != "x_foto" {
 		t.Errorf("Source without date: %q", got)
 	}
