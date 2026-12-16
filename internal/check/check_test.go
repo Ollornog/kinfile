@@ -24,6 +24,8 @@ events:
 Text about [P0002] and [F0001], see [Q0001: S. 2].
 `
 
+const maxAlt = "---\nid: P0004\nname: {given: Max, surname: Alt}\nliving: false\nparents: [{id: P0001, sources: [Q0001]}]\nevents:\n  - {type: birth, date: 1880, place: Cdorf, sources: [Q0001]}\n  - {type: death, date: 1950, place: Cdorf, sources: [Q0001]}\n---\n"
+
 const p2 = `---
 id: P0002
 name: {given: Anna, surname: Muster, birth_surname: Beispiel}
@@ -186,6 +188,8 @@ func TestRules(t *testing.T) {
 		{"originals without checksums", map[string]string{origDir + "scan.png": "original"}, "no_sums", Notice},
 		{"new original not sealed", map[string]string{origDir + "scan.png": "original", origDir + "new.png": "new", origDir + "SHA256SUMS": sha("original") + "  scan.png\n"}, "unsealed", Notice},
 		{"other without label", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "events:", "events:\n  - {type: other, sources: [Q0001]}")}, "other_no_label", Notice},
+		{"first name shared with visible person", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": rep(p1, "Text about", "Max visited. Text about"),
+			"people/P0004_alt-max_1880-1950/index.md": maxAlt}, "first_name_public", Notice},
 		{"root person missing", map[string]string{"kinfile.yaml": "root_person: P0999\n"}, "root_person", Error},
 	}
 	for _, tt := range tests {
@@ -225,6 +229,9 @@ func TestRulesNegative(t *testing.T) {
 		{"conflict resolved by preferred", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "events:", "events:\n  - {type: birth, date: 1932, place: Bdorf, sources: [Q0001], preferred: true}", 1)}, "conflict"},
 		{"two residences are no conflict", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "events:", "events:\n  - {type: residence, date: 1950, sources: [Q0001]}\n  - {type: residence, date: 1960, sources: [Q0001]}", 1)}, "conflict"},
 		{"parent link with source", nil, "parent_no_source"},
+		{"first name only of hidden person (redacted, no notice)", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(p1, "Text about", "Max visited. Text about", 1)}, "first_name_public"},
+		{"text refers to visible namesake", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(p1, "Text about", "Max [P0004] visited. Text about", 1),
+			"people/P0004_alt-max_1880-1950/index.md": maxAlt}, "first_name_public"},
 		{"citation with page is valid", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "sources: [Q0001]", `sources: ["Q0001: Taufbuch S. 4, Nr. 7"]`, 1)}, "bad_citation"},
 		{"source cited only via family event", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": rep(rep(p1, `"Q0001: S. 1"`, `"Q0002"`, 1), "sources: [Q0001]", "sources: [Q0002]", 1),
 			"sources/Q0002_1950_x/index.md": "---\nid: Q0002\ntitle: X\nkind: index\ndate: 1950\nurls: [\"https://example.org\"]\npeople: [P0001]\n---\n"}, "not_cited"},

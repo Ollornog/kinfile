@@ -11,7 +11,10 @@
 //   - families are kept only if at least one partner is not a placeholder; their events are dropped
 //     unless all partners are visible (the text stays, without private blocks);
 //   - photo sources that show a placeholder person lose their files;
-//   - plain-text mentions of a placeholder person's full name are replaced as a safety net.
+//   - plain-text mentions of a placeholder person's full name are replaced as a safety net, and so
+//     are single first names, call names and one-word aliases unless a visible person has the same
+//     name (those are reported by Ambiguous and kinfile check);
+//   - exact days of a placeholder person's events are blanked in free text.
 package redact
 
 import (
@@ -71,8 +74,9 @@ func Public(a *model.Archive) *model.Archive {
 		keptSource[s.ID] = true
 	}
 	nameScrub := nameScrubber(a, hidden)
+	firstScrub := newFirstNameIndex(a, hidden).scrubber()
 	dateScrub := dateScrubber(a, hidden)
-	names := func(s string) string { return dateScrub(nameScrub(s)) }
+	names := func(s string) string { return dateScrub(firstScrub(nameScrub(s))) }
 	text := func(s string) string { return names(StripPrivate(s)) }
 
 	for _, p := range a.People {
@@ -230,7 +234,7 @@ func nameScrubber(a *model.Archive, hidden map[string]string) func(string) strin
 }
 
 // DateMark replaces an exact date of a hidden person in public free text.
-const DateMark = "[…]"
+const DateMark = Mark
 
 // dateScrubber returns a function that blanks the exact days of hidden persons' events
 // (written as 1940-07-11 or 11.07.1940) in free text, for example a birthday mentioned in the

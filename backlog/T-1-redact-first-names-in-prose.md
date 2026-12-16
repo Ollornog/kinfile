@@ -2,7 +2,7 @@
 id: T-1
 type: Task
 title: Redact living persons that prose names only by first or given name
-status: offen
+status: erledigt
 milestone: M-2
 points: 5
 created: 2026-12-16

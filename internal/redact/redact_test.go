@@ -23,6 +23,12 @@ func archive() *model.Archive {
 			{ID: "P0003", Name: model.Name{Given: "Paul", Surname: "Muster"}, Living: "false", Private: true,
 				Parents: []model.ParentRef{{ID: "P0001", Note: "PAUL-PARENT-NOTE"}, {ID: "P0002"}}, Body: "PAUL-TEXT"},
 			{ID: "P0004", Name: model.Name{Given: "Lena"}, Body: "no living field"},
+			{ID: "P0006", Name: model.Name{Given: "Lena", Surname: "Alt"}, Living: "false",
+				Body: "Anni visited Annis aunt. Lena Alt wrote. Brother of Karl."},
+			{ID: "P0007", Name: model.Name{Given: "Hugo", Surname: "Alt"}, Living: "false",
+				Body: "Hugo met Lena and Anna. Annabelle is someone else, and so is anni. Anna-Weg is a street."},
+			{ID: "P0008", Name: model.Name{Given: "Otto", Surname: "Alt"}, Living: "false",
+				Body: "Otto knew Lena Alt well; Lena Alt's letters survive."},
 			{ID: "P0005", Name: model.Name{Given: "Otto", Surname: "Muster"}, Living: "false",
 				Parents: []model.ParentRef{{ID: "P0001", Type: "adoptive", Sources: []string{"Q0001"}, Status: "probable",
 					Note: "Raised by Anna Beispiel <!-- private -->PARENT-PRIV<!-- /private -->"}}},
@@ -152,5 +158,42 @@ func TestPublicDoesNotModifyInput(t *testing.T) {
 	_ = Public(a)
 	if a.Person("P0002").Body != "ANNA-TEXT" || len(a.Person("P0001").Events) != 2 || !strings.Contains(a.Person("P0001").Body, "ILLNESS") {
 		t.Error("Public modified its input")
+	}
+}
+
+func TestFirstNames(t *testing.T) {
+	pub := Public(archive())
+	// Anna/Anni name only the living P0002: replaced, also with a genitive s.
+	if b := pub.Person("P0006").Body; strings.Contains(b, "Anni") || !strings.Contains(b, "[P0002] visited [P0002] aunt") {
+		t.Errorf("call name of hidden person kept: %q", b)
+	}
+	b := pub.Person("P0007").Body
+	if strings.Contains(b, "Anna ") || !strings.Contains(b, "[P0002]") {
+		t.Errorf("given name of hidden person kept: %q", b)
+	}
+	// Whole words only, and case matters.
+	if !strings.Contains(b, "Annabelle") || !strings.Contains(b, "anni.") || !strings.Contains(b, "Anna-Weg") {
+		t.Errorf("other words touched: %q", b)
+	}
+	// "Lena" is also the visible P0006: kept, never replaced.
+	if !strings.Contains(b, "met Lena") {
+		t.Errorf("name shared with a visible person replaced: %q", b)
+	}
+	// The visible person's own name stays.
+	if p := pub.Person("P0006"); p.Name.Given != "Lena" {
+		t.Errorf("visible person lost name: %+v", p.Name)
+	}
+}
+
+func TestAmbiguous(t *testing.T) {
+	var got []string
+	for _, m := range Ambiguous(archive()) {
+		got = append(got, m.Word+"@"+m.ID+"="+strings.Join(m.Hidden, ","))
+	}
+	// P0007 mentions Lena without referring to the visible Lena: reported. P0006 is Lena herself: not.
+	// P0008 writes "Lena Alt" each time, which is the visible Lena: not reported.
+	want := []string{"Lena@P0007=P0004"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("Ambiguous = %v, want %v", got, want)
 	}
 }

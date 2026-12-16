@@ -146,7 +146,7 @@ received: 2026-12-15
 |---|---|
 | ❌ Error | unreadable front matter, missing or duplicate ID, unknown references (front matter and text), missing index file, changed or missing sealed originals, unknown event type, invalid date or value |
 | ⚠️ Evidence missing | required event missing (birth; death if `living: false`; marriage for `type: marriage`), any event or parent link without source, required event without date or place |
-| ℹ️ Notice | conflicting required events without `preferred`, outdated folder name, source without file and URL, person without any relation, source lists a person whose events do not cite it, forbidden characters, unsealed originals |
+| ℹ️ Notice | conflicting required events without `preferred`, outdated folder name, source without file and URL, person without any relation, source lists a person whose events do not cite it, forbidden characters, unsealed originals, public text names a hidden person by a first name a visible person shares |
 
 The report is grouped by level, then by person, family and source, with links to the files. It contains no
 timestamp, so it can live under version control.
@@ -166,6 +166,10 @@ follow the same rules:
 - full names of hidden persons written as plain text are replaced as a safety net, also in source
   metadata (title, author, repository, call number, citation); exact days of their events written in
   free text (`1940-07-11`, `11.07.1940`) become `[…]`;
+- single first names, call names and one-word aliases of hidden persons are replaced too (whole words, case
+  sensitive, also `Brittas`/`Jim's`; a hyphen binds, so `Klaus-Dieter` stays). A name that a visible person
+  also has is kept, because replacing it would hit that person; `kinfile check` lists each such text unless
+  it refers to the namesake (`[P0049]`) or writes the name next to another of the namesake's names;
 - files are copied under neutral names (`files/<ID>/…`), so folder names never appear.
 
 A test builds the bundled fictional archive (`testdata/archive`) and searches every output file, including the
@@ -173,8 +177,8 @@ zip contents, for names, birth dates and texts of the living and private test pe
 
 ## Limitations
 
-- Plain-text mentions of a living person by first name or nickname alone are not detected; use `[P…]`
-  references or private blocks.
+- A first name that a living and a visible person share is not replaced; `kinfile check` reports where it
+  stands, then use `[P…]` references or private blocks. Nicknames that are not in `aka` are not known.
 - The tree draws one parent pair per person (biological, otherwise the first given); other parents appear on
   the record page and in the side panel.
 - GEDCOM has no "one of" date; `1918/1919` is exported as `BET 1918 AND 1919`.
