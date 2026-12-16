@@ -92,6 +92,45 @@ async def internal_tree_and_search(b, base: str, urls: list) -> None:
     await page.close()
 
 
+NODES = """[...document.querySelectorAll('#tree g.node')].reduce((m, g) => {
+    const t = g.getAttribute('transform').match(/translate\\(([-\\d.e]+),([-\\d.e]+)\\)/);
+    m[g.getAttribute('data-id')] = [+t[1], +t[2]]; return m; }, {})"""
+
+
+async def internal_tree_layout(b, base: str, urls: list) -> None:
+    page = await b.page()
+    await page.size(1280, 900)
+    async with page.failing("intern-tree-layout"):
+        await page.open(base + "/index.html#P0005", ready="document.querySelectorAll('#tree g.node').length >= 3")
+        pos = await page.js(NODES)
+        # P0005's parents: P0003 (parents P0001, P0002) and P0004 (none). Each takes the width its own ancestors
+        # need: two boxes for P0003, one for P0004. Fixed binary slots would put four boxes between them.
+        unit = pos["P0002"][0] - pos["P0001"][0]
+        r.check("ancestors leave no empty slot", 0 < pos["P0004"][0] - pos["P0003"][0] <= 1.5 * unit + 1, str(pos))
+        r.check("a person stands centred between its parents",
+                abs(pos["P0003"][0] - (pos["P0001"][0] + pos["P0002"][0]) / 2) < 1
+                and abs(pos["P0005"][0] - (pos["P0003"][0] + pos["P0004"][0]) / 2) < 1, str(pos))
+        width = await page.js("+document.querySelector('#tree g.node rect').getAttribute('width')")
+        rows = {}
+        for i, (x, y) in pos.items():
+            rows.setdefault(round(y), []).append(x)
+        overlap = [y for y, xs in rows.items() for a, c in zip(sorted(xs), sorted(xs)[1:]) if c - a < width]
+        r.check("no two boxes overlap in a row", not overlap, str(rows))
+
+        await page.size(360, 800)
+        await page.js("dispatchEvent(new Event('resize'))")
+        await page.js("document.getElementById('zoom-reset').click()")
+        k = await page.js("+document.querySelector('#tree svg > g').getAttribute('transform').match(/scale\\(([\\d.]+)\\)/)[1]")
+        r.check("a tree too wide for the screen stays readable (scale at least 0.5)", k >= 0.5, str(k))
+        inside = await page.js("""(() => { const f = document.querySelector('#tree g.node.focus').getBoundingClientRect(),
+            h = document.getElementById('tree').getBoundingClientRect();
+            return f.left >= h.left && f.right <= h.right && f.top >= h.top && f.bottom <= h.bottom; })()""")
+        r.check("the focus person stays in view", inside is True)
+    await clean(page, "internal tree layout")
+    urls.extend(x["url"] for x in page.network.values())
+    await page.close()
+
+
 async def internal_lightbox(b, base: str, urls: list) -> None:
     page = await b.page()
     await page.size(1280, 900)
@@ -148,6 +187,7 @@ async def main() -> None:
         urls: list[str] = []
         async with browser.launch() as b:
             await internal_tree_and_search(b, intern.as_uri(), urls)
+            await internal_tree_layout(b, intern.as_uri(), urls)
             await internal_lightbox(b, intern.as_uri(), urls)
             await public_tree(b, public.as_uri(), urls)
         foreign = sorted({u for u in urls if not u.startswith(LOCAL_SCHEMES)})
