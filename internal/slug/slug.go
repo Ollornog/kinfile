@@ -130,7 +130,8 @@ func Source(s *model.Source, currentBase string) string {
 		y = strconv.Itoa(d.Year())
 	}
 	short := ""
-	if m := sourceNameRe.FindStringSubmatch(currentBase); m != nil {
+	// "new" is the placeholder of `kinfile new source` (Q0001_x_new), not a short title.
+	if m := sourceNameRe.FindStringSubmatch(currentBase); m != nil && m[1] != "new" {
 		short = Text(m[1])
 	}
 	if short == "" {

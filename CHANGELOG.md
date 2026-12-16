@@ -38,6 +38,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `fix-names` names a folder made by `kinfile new source` after the title instead of keeping the
+  placeholder `new`.
+
 - A shared first name was no longer reported once the text referred to the visible namesake anywhere,
   although other mentions in the same text could mean the hidden person; mentions are now judged one by one.
 - Browser test for the site script (`tests/test_browser.py`, part of `scripts/check.sh` and the CI): builds the
