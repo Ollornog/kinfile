@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
 - `names` map in the front matter of persons, families, sources and pages: says whom a bare first name in
   that record means. A hidden person's name right before their own reference (`Helga [P0071]`) is removed
   in the public edition, and a reference repeated right after itself is joined.
+- `names` value `"-"`: the bare name means nobody in the archive; the word stays as written in that
+  record, also in the public edition, and counts as resolved for `first_name_public`.
 
 - Tree view: round buttons above and below each person open and close their parents and children, two
   buttons open the whole tree or close it; the generation settings gained "all" and 0 for ancestors.

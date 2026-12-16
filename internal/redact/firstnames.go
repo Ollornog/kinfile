@@ -13,6 +13,10 @@ import (
 // Mark replaces a name or date of a hidden person when no single person can be named.
 const Mark = "[…]"
 
+// Nobody, as a value in a names map, says that the bare name means nobody in the archive (an
+// archivist, a street, a saint): the word stays as written, also in the public edition.
+const Nobody = "-"
+
 // nameWords returns the single words a person may be called by in prose: the call name, every
 // given name, one-word aliases, and with surnames also the surname and birth surname. Words of
 // fewer than three letters, abbreviations ("N.") and lower-case words are left out.
@@ -107,9 +111,9 @@ func wordRe(w string) *regexp.Regexp {
 	return regexp.MustCompile(`(^|[^\p{L}\p{N}-])` + regexp.QuoteMeta(w) + `(?:s|'s|’s)?($|[^\p{L}\p{N}-])`)
 }
 
-// scrubber replaces the safe words. Run it after the full-name scrubber, so "Anna Muster" becomes
-// one reference and not two.
-func (ix *firstNameIndex) scrubber() func(string) string {
+// scrubber replaces the safe words, except those a record's names map gives to Nobody. Run it after
+// the full-name scrubber, so "Anna Muster" becomes one reference and not two.
+func (ix *firstNameIndex) scrubber() func(names map[string]string) func(string) string {
 	words := make([]string, 0, len(ix.safe))
 	for w := range ix.safe {
 		words = append(words, w)
@@ -127,14 +131,19 @@ func (ix *firstNameIndex) scrubber() func(string) string {
 		res[i] = wordRe(w)
 		repls[i] = "${1}" + ix.safe[w] + "${2}"
 	}
-	return func(s string) string {
-		for i, re := range res {
-			// Two passes: neighbouring mentions share the character between them.
-			for k := 0; k < 2; k++ {
-				s = re.ReplaceAllString(s, repls[i])
+	return func(names map[string]string) func(string) string {
+		return func(s string) string {
+			for i, re := range res {
+				if names[words[i]] == Nobody {
+					continue
+				}
+				// Two passes: neighbouring mentions share the character between them.
+				for k := 0; k < 2; k++ {
+					s = re.ReplaceAllString(s, repls[i])
+				}
 			}
+			return s
 		}
-		return s
 	}
 }
 

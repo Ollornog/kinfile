@@ -220,3 +220,24 @@ func TestNamesNextToReferenceAndNamesMap(t *testing.T) {
 		t.Errorf("names map to a visible person: %q", b)
 	}
 }
+
+func TestNamesMapToNobody(t *testing.T) {
+	a := archive()
+	a.Person("P0007").Names = map[string]string{"Anna": Nobody}
+	pub := Public(a)
+	// Nobody keeps the word in this record: "Anna" here is someone outside the archive.
+	if b := pub.Person("P0007").Body; !strings.Contains(b, "and Anna.") {
+		t.Errorf("name given to nobody replaced: %q", b)
+	}
+	// Other records still replace it.
+	if b := pub.Person("P0006").Body; strings.Contains(b, "Anni") {
+		t.Errorf("names map leaked into another record: %q", b)
+	}
+	// It also settles the shared name: no mention left to report for this record.
+	a.Person("P0007").Names = map[string]string{"Lena": Nobody}
+	for _, m := range Ambiguous(a) {
+		if m.ID == "P0007" {
+			t.Errorf("mention given to nobody still reported: %+v", m)
+		}
+	}
+}

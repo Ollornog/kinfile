@@ -438,7 +438,7 @@ func (c *checker) textRefs(r *load.Result) {
 	}
 }
 
-// namesMaps checks that every names map points at a known person.
+// namesMaps checks that every names map points at a known person or at nobody ("-").
 func (c *checker) namesMaps() {
 	check := func(kind, id, file string, names map[string]string) {
 		words := make([]string, 0, len(names))
@@ -447,7 +447,7 @@ func (c *checker) namesMaps() {
 		}
 		sort.Strings(words)
 		for _, w := range words {
-			if c.a.Person(names[w]) == nil {
+			if names[w] != redact.Nobody && c.a.Person(names[w]) == nil {
 				c.add(Error, "unknown_ref", kind, id, file, names[w], "names ("+w+")")
 			}
 		}

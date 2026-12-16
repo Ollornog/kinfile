@@ -108,7 +108,9 @@ apply to parent links; a link without a source is reported as missing evidence.
 Contradicting facts are separate events; one gets `preferred: true`.
 
 `names` (person, family, source or page front matter) maps a bare first name in that record's texts to a
-person, for names that several persons share: `names: {Klaus: P0049, Helga: P0071}`.
+person, for names that several persons share: `names: {Klaus: P0049, Helga: P0071}`. The value `"-"` means nobody in the
+archive (an archivist, a street, a saint): the word stays as written, also in the public edition, so use it
+only where that is safe: `names: {Martin: "-"}`.
 
 Text references: `[P0016]`, `[F0010]`, `[Q0101]`, `[Q0101: p. 4]`; markers `[H]` (hypothesis) and `[?]` (open).
 Private passages: `<!-- private -->` … `<!-- /private -->`.
