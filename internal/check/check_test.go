@@ -233,6 +233,7 @@ func TestRulesNegative(t *testing.T) {
 		{"two residences are no conflict", map[string]string{"people/P0003_muster-max_1930-/index.md": rep(p3, "events:", "events:\n  - {type: residence, date: 1950, sources: [Q0001]}\n  - {type: residence, date: 1960, sources: [Q0001]}", 1)}, "conflict"},
 		{"parent link with source", nil, "parent_no_source"},
 		{"first name only of hidden person (redacted, no notice)", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(p1, "Text about", "Max visited. Text about", 1)}, "first_name_public"},
+		{"names map to nobody", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": rep(p1, "living: false", "living: false\nnames: {Max: \"-\"}", 1)}, "unknown_ref"},
 		{"names map decides", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(strings.Replace(p1, "Text about", "Max visited. Text about", 1), "living: false", "living: false\nnames: {Max: P0004}", 1),
 			"people/P0004_alt-max_1880-1950/index.md": maxAlt}, "first_name_public"},
 		{"text refers to visible namesake", map[string]string{"people/P0001_muster-karl_1900-1970/index.md": strings.Replace(p1, "Text about", "Max [P0004] visited. Text about", 1),

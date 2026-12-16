@@ -81,7 +81,8 @@ func Public(a *model.Archive) *model.Archive {
 	// scrub returns the text filters for one record; names is the record's names map.
 	scrub := func(names map[string]string) (func(string) string, func(string) string) {
 		mapScrub := mapScrubber(names, hidden)
-		n := func(s string) string { return dateScrub(firstScrub(mapScrub(refScrub(nameScrub(s))))) }
+		first := firstScrub(names)
+		n := func(s string) string { return dateScrub(first(mapScrub(refScrub(nameScrub(s))))) }
 		return n, func(s string) string { return n(StripPrivate(s)) }
 	}
 

@@ -109,7 +109,9 @@ abgeleitet. Dieselben Felder gelten für Elternverweise; ohne Quelle erscheinen 
 Widersprüchliche Angaben sind getrennte Ereignisse; eines bekommt `preferred: true`.
 
 `names` (im Kopf von Person, Familie, Quelle oder Seite) ordnet einen bloßen Vornamen in den Texten dieses
-Datensatzes einer Person zu, für Namen, die mehrere tragen: `names: {Klaus: P0049, Helga: P0071}`.
+Datensatzes einer Person zu, für Namen, die mehrere tragen: `names: {Klaus: P0049, Helga: P0071}`. Der Wert `"-"` heißt: niemand aus
+dem Archiv (ein Archivar, eine Straße, ein Heiliger). Das Wort bleibt dann so stehen, auch in der öffentlichen
+Ausgabe; nur nehmen, wo das unbedenklich ist: `names: {Martin: "-"}`.
 
 Textverweise: `[P0016]`, `[F0010]`, `[Q0101]`, `[Q0101: S. 4]`; Markierungen `[H]` (Hypothese) und `[?]` (offen).
 Private Passagen: `<!-- private -->` … `<!-- /private -->`.
