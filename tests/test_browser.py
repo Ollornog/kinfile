@@ -126,6 +126,35 @@ async def internal_tree_layout(b, base: str, urls: list) -> None:
             h = document.getElementById('tree').getBoundingClientRect();
             return f.left >= h.left && f.right <= h.right && f.top >= h.top && f.bottom <= h.bottom; })()""")
         r.check("the focus person stays in view", inside is True)
+    async with page.failing("intern-tree-toggle"):
+        await page.size(1280, 900)
+        await page.open(base + "/index.html#P0005", ready="document.querySelectorAll('#tree g.node').length >= 3")
+        ids = "[...document.querySelectorAll('#tree g.node')].map(g => g.getAttribute('data-id'))"
+        tog = "#tree g.tog[data-id='{}'][data-dir='{}']"
+        r.check("P0003 has an open parents button", await page.js(
+            f"document.querySelector(\"{tog.format('P0003', 'up')}\").getAttribute('aria-expanded')") == "true")
+        await click(page, tog.format("P0003", "up"))
+        await page.until(f"!{ids}.includes('P0001')", "the parents button does not hide the parents")
+        r.check("a click on the parents button hides that person's parents only",
+                {"P0003", "P0004"} <= set(await page.js(ids)) and "P0002" not in await page.js(ids))
+        r.check("the focus stays the same", await page.js("location.hash") == "#P0005")
+        await click(page, tog.format("P0003", "up"))
+        await page.until(f"{ids}.includes('P0001')", "the parents button does not show the parents again")
+        r.check("a second click shows them again", True)
+        await click(page, tog.format("P0005", "down"))
+        await page.until(f"!{ids}.includes('P0007')", "the children button does not hide the children")
+        r.check("the children button hides the children", "P0008" not in await page.js(ids))
+        await page.js("document.getElementById('tree-collapse').click()")
+        r.check("collapse shows the person with partners only", set(await page.js(ids)) == {"P0005", "P0006"},
+                str(await page.js(ids)))
+        await page.js("document.getElementById('tree-expand').click()")
+        r.check("expand shows every ancestor and descendant",
+                {"P0001", "P0002", "P0003", "P0004", "P0007", "P0008"} <= set(await page.js(ids)), str(await page.js(ids)))
+        await page.js(f"document.querySelector(\"{tog.format('P0003', 'up')}\").focus()")
+        await page.key("Enter")
+        await page.until(f"!{ids}.includes('P0001')", "Enter on a round button does nothing")
+        r.check("Enter on a round button toggles it and keeps the keyboard focus",
+                await page.js("document.activeElement.getAttribute('data-id')") == "P0003")
     await clean(page, "internal tree layout")
     urls.extend(x["url"] for x in page.network.values())
     await page.close()

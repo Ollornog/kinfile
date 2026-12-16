@@ -124,3 +124,9 @@ mark.m-q { background: var(--mark-q); color: inherit; border: 1px dotted current
   tr { break-inside: avoid; }
   .gallery img { height: 6rem; }
 }
+.tree g.tog { cursor: pointer; }
+.tree g.tog circle { fill: var(--card); stroke: var(--accent); stroke-width: 1.6; }
+.tree g.tog path { stroke: var(--accent); stroke-width: 2; fill: none; }
+.tree g.tog:hover circle { fill: var(--accent); }
+.tree g.tog:hover path { stroke: var(--card); }
+.tree g.tog:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

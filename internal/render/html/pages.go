@@ -70,7 +70,8 @@ func (s *site) index() error {
 		}
 	}
 	for _, k := range []string{"ui.openfile", "ui.living", "ui.private", "ui.parents", "ui.children", "ui.partners",
-		"ui.siblings", "ui.none", "ui.focus", "ui.unknownp"} {
+		"ui.siblings", "ui.none", "ui.focus", "ui.unknownp", "ui.showparents", "ui.hideparents", "ui.showchildren",
+		"ui.hidechildren"} {
 		td.Text[strings.TrimPrefix(k, "ui.")] = s.t(k)
 	}
 	return s.render("index.html", "tree", pageData{Title: s.t("nav.tree"), Nav: "tree", Data: td, Script: true})
