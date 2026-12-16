@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Public edition: single first names, call names and one-word aliases of hidden persons are replaced in
+  free text. A name shared with a visible person is kept and reported by `kinfile check`
+  (`first_name_public`) unless the text plainly means the visible namesake.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

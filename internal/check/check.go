@@ -14,6 +14,7 @@ import (
 	"github.com/Ollornog/kinfile/internal/i18n"
 	"github.com/Ollornog/kinfile/internal/load"
 	"github.com/Ollornog/kinfile/internal/model"
+	"github.com/Ollornog/kinfile/internal/redact"
 	"github.com/Ollornog/kinfile/internal/seal"
 	"github.com/Ollornog/kinfile/internal/slug"
 )
@@ -97,6 +98,7 @@ func Run(r *load.Result) []Finding {
 	}
 	c.textRefs(r)
 	c.forbiddenChars(r)
+	c.publicFirstNames()
 	sortFindings(c.findings)
 	return c.findings
 }
@@ -432,6 +434,27 @@ func (c *checker) textRefs(r *load.Result) {
 				}
 			}
 		}
+	}
+}
+
+// publicFirstNames reports first names of hidden persons that the public edition keeps because a
+// visible person has the same name.
+func (c *checker) publicFirstNames() {
+	for _, m := range redact.Ambiguous(c.a) {
+		file := m.Path
+		switch m.Kind {
+		case "person":
+			file = c.a.Person(m.ID).Path
+		case "family":
+			file = c.a.Family(m.ID).Path
+		case "source":
+			file = c.a.Source(m.ID).Path
+		}
+		kind := m.Kind
+		if kind == "page" {
+			kind = "other"
+		}
+		c.add(Notice, "first_name_public", kind, m.ID, file, m.Word, strings.Join(m.Hidden, ", "))
 	}
 }
 

@@ -150,7 +150,7 @@ received: 2026-12-15
 |---|---|
 | ❌ Fehler | Frontmatter nicht lesbar, ID fehlt oder doppelt, unbekannte Verweise (Frontmatter und Text), fehlende Akte, geänderte oder fehlende versiegelte Originale, unbekannter Ereignistyp, ungültiges Datum oder ungültiger Wert |
 | ⚠️ Beleg fehlt | Pflichtereignis fehlt (Geburt; Tod bei `living: false`; Heirat bei `type: marriage`), Ereignis oder Elternverweis ohne Quelle, Pflichtereignis ohne Datum oder Ort |
-| ℹ️ Hinweis | widersprüchliche Pflichtereignisse ohne `preferred`, veralteter Ordnername, Quelle ohne Datei und URL, Person ohne jede Beziehung, Quelle nennt eine Person, deren Ereignisse sie nicht zitieren, verbotene Zeichen, unversiegelte Originale |
+| ℹ️ Hinweis | widersprüchliche Pflichtereignisse ohne `preferred`, veralteter Ordnername, Quelle ohne Datei und URL, Person ohne jede Beziehung, Quelle nennt eine Person, deren Ereignisse sie nicht zitieren, verbotene Zeichen, unversiegelte Originale, öffentlicher Text nennt eine geschwärzte Person mit einem Vornamen, den auch eine sichtbare Person trägt |
 
 Der Bericht ist nach Stufe, dann nach Person, Familie und Quelle gruppiert und verlinkt die Dateien. Er
 enthält keinen Zeitstempel und kann daher versioniert werden.
@@ -170,6 +170,11 @@ GEDCOM und zip folgen denselben Regeln:
 - volle Namen geschwärzter Personen im Fließtext werden zusätzlich ersetzt, auch in den Angaben der Quellen
   (Titel, Autor, Archiv, Signatur, Zitat); genaue Tagesdaten ihrer Ereignisse im Fließtext (`1940-07-11`,
   `11.07.1940`) werden zu `[…]`;
+- einzelne Vornamen, Rufnamen und einwortige Aliasse geschwärzter Personen werden ebenfalls ersetzt (ganze
+  Wörter, Groß- und Kleinschreibung zählt, auch `Brittas`/`Jim's`; der Bindestrich bindet, `Klaus-Dieter` bleibt).
+  Trägt eine sichtbare Person denselben Namen, bleibt er stehen, weil die Ersetzung sie mit träfe;
+  `kinfile check` meldet dann jede solche Stelle, außer der Text verweist auf die sichtbare Person (`[P0049]`)
+  oder schreibt den Namen neben einem weiteren Namen von ihr;
 - Dateien werden unter neutralen Namen (`files/<ID>/…`) kopiert, Ordnernamen erscheinen nie.
 
 Ein Test baut das mitgelieferte, frei erfundene Archiv (`testdata/archive`) öffentlich und durchsucht jede
@@ -177,8 +182,9 @@ Ausgabedatei samt zip-Inhalt nach Namen, Geburtsdaten und Texten der lebenden un
 
 ## Grenzen
 
-- Erwähnt der Fließtext eine lebende Person nur mit Vor- oder Rufnamen, erkennt `kinfile` das nicht;
-  dafür `[P…]`-Verweise oder private Blöcke nutzen.
+- Teilen sich eine lebende und eine sichtbare Person einen Vornamen, wird er nicht ersetzt; `kinfile check`
+  meldet die Stellen, dann `[P…]`-Verweise oder private Blöcke nutzen. Spitznamen außerhalb von `aka` kennt
+  `kinfile` nicht.
 - Der Stammbaum zeichnet je Person ein Elternpaar (leiblich, sonst das erste); weitere Eltern stehen in der
   Akte und in der Seitenleiste.
 - GEDCOM kennt kein „oder“-Datum; `1918/1919` wird als `BET 1918 AND 1919` exportiert.
