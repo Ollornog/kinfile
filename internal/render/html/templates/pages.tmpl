@@ -6,9 +6,11 @@
       <input id="tree-search" type="search" placeholder="{{t "ui.search"}}" autocomplete="off">
       <ul id="tree-results" class="results" hidden></ul>
     </div>
-    <label>{{t "ui.ancestors"}} <select id="tree-up"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
-    <label>{{t "ui.descendants"}} <select id="tree-down"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <label>{{t "ui.ancestors"}} <select id="tree-up"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option value="99">{{t "ui.all"}}</option></select></label>
+    <label>{{t "ui.descendants"}} <select id="tree-down"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option value="99">{{t "ui.all"}}</option></select></label>
     <span class="zoom">
+      <button type="button" id="tree-expand" title="{{t "ui.expandall"}}" aria-label="{{t "ui.expandall"}}">⊞</button>
+      <button type="button" id="tree-collapse" title="{{t "ui.collapseall"}}" aria-label="{{t "ui.collapseall"}}">⊟</button>
       <button type="button" id="zoom-in" title="{{t "ui.zoomin"}}" aria-label="{{t "ui.zoomin"}}">+</button>
       <button type="button" id="zoom-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
       <button type="button" id="zoom-reset" title="{{t "ui.reset"}}" aria-label="{{t "ui.reset"}}">⟲</button>

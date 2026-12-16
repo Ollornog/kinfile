@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
   that record means. A hidden person's name right before their own reference (`Helga [P0071]`) is removed
   in the public edition, and a reference repeated right after itself is joined.
 
+- Tree view: round buttons above and below each person open and close their parents and children, two
+  buttons open the whole tree or close it; the generation settings gained "all" and 0 for ancestors.
+  Keyboard: Enter or Space on a round button.
+
 ### Changed
 
 - Tree view: ancestors take only the width they need instead of fixed binary slots, so missing ancestors

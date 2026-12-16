@@ -122,7 +122,12 @@
   });
 
   var W = 196, H = 62, GX = 20, GY = 56, UNIT = W + GX;
-  var up = 3, down = 2;
+  var up = 3, down = 2, MAXG = 40;
+  // Per person, set by its round buttons: shown parents (openUp) and children (openDown). Without an entry the
+  // generation settings decide.
+  var openUp = {}, openDown = {};
+  function upOpen(id, g) { return g < MAXG && (id in openUp ? openUp[id] : g < up); }
+  function downOpen(id, d) { return d < MAXG && (id in openDown ? openDown[id] : d < down); }
   var focus = (location.hash || "").slice(1);
   if (!P[focus]) focus = P[D.root] ? D.root : ids[0];
 
@@ -146,10 +151,10 @@
   }
   function childrenOf(id) { return kids[id] || []; }
 
-  function render() {
+  function render(keep) {
     while (view.firstChild) view.removeChild(view.firstChild);
-    var links = el("g", {}), nodes = el("g", {});
-    view.appendChild(links); view.appendChild(nodes);
+    var links = el("g", {}), nodes = el("g", {}), togs = el("g", {});
+    view.appendChild(links); view.appendChild(nodes); view.appendChild(togs);
     var placed = [];
 
     function node(id, x, y) {
@@ -168,6 +173,17 @@
       nodes.appendChild(g);
       placed.push([x, y]);
     }
+    // Round button on the top (parents) or bottom (children) edge of a box.
+    function toggle(id, dir, x, y, open) {
+      var label = T[(open ? "hide" : "show") + (dir === "up" ? "parents" : "children")];
+      var g = el("g", { "class": "tog" + (open ? " open" : ""), transform: "translate(" + x + "," + y + ")",
+        tabindex: "0", role: "button", "aria-label": label, "aria-expanded": open ? "true" : "false",
+        "data-id": id, "data-dir": dir });
+      g.appendChild(el("title", {}, label));
+      g.appendChild(el("circle", { r: 10 }));
+      g.appendChild(el("path", { d: open ? "M-5,0H5" : "M-5,0H5M0,-5V5" }));
+      togs.appendChild(g);
+    }
     function link(d, cls) { links.appendChild(el("path", { d: d, "class": "link " + (cls || "") })); }
     function elbow(x1, y1, x2, y2, cls) {
       var my = (y1 + y2) / 2;
@@ -182,14 +198,14 @@
       var key = id + "/" + g;
       if (ancCache[key] != null) return ancCache[key];
       var w = 0;
-      if (g < up) known(id).forEach(function (pr) { w += ancWidth(pr[0], g + 1); });
+      if (upOpen(id, g)) known(id).forEach(function (pr) { w += ancWidth(pr[0], g + 1); });
       return (ancCache[key] = Math.max(1, w));
     }
     // Lay out bottom-up: a person stands centred between its own parents, a person without shown
     // parents takes one box of width.
     function lay(id, g, left) {
       var t = { id: id, kids: [] }, start = left;
-      if (g < up) known(id).forEach(function (pr) {
+      if (upOpen(id, g)) known(id).forEach(function (pr) {
         var c = lay(pr[0], g + 1, left);
         c.t = pr[1];
         t.kids.push(c);
@@ -200,9 +216,11 @@
     }
     var tree = lay(focus, 0, 0), shift = tree.x;
     (function draw(t, g) {
+      var y = -g * (H + GY);
+      if (known(t.id).length && g < MAXG) toggle(t.id, "up", t.x - shift, y - H / 2, t.kids.length > 0);
       t.kids.forEach(function (c) {
         var px = c.x - shift, py = -(g + 1) * (H + GY);
-        elbow(t.x - shift, -g * (H + GY) - H / 2, px, py + H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
+        elbow(t.x - shift, y - H / 2, px, py + H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
         node(c.id, px, py);
         draw(c, g + 1);
       });
@@ -230,7 +248,7 @@
       var key = id + "/" + d;
       if (widthCache[key] != null) return widthCache[key];
       var w = 1;
-      if (d < down) {
+      if (downOpen(id, d)) {
         var cs = childrenOf(id), sum = 0;
         cs.forEach(function (c) { sum += width(c.id, d + 1); });
         if (sum > w) w = sum;
@@ -238,16 +256,17 @@
       return (widthCache[key] = w);
     }
     function placeKids(id, d, left, px, py, list) {
-      if (d > down) return;
       list.forEach(function (c) {
-        var w = width(c.id, d), cx = left + w * UNIT / 2, cy = d * (H + GY);
+        var w = width(c.id, d), cx = left + w * UNIT / 2, cy = d * (H + GY), open = downOpen(c.id, d);
         elbow(px, py, cx, cy - H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
         node(c.id, cx, cy);
-        if (d < down) placeKids(c.id, d + 1, left, cx, cy + H / 2, childrenOf(c.id));
+        if (childrenOf(c.id).length && d < MAXG) toggle(c.id, "down", cx, cy + H / 2, open);
+        if (open) placeKids(c.id, d + 1, left, cx, cy + H / 2, childrenOf(c.id));
         left += w * UNIT;
       });
     }
-    if (down > 0) {
+    if (childrenOf(focus).length) toggle(focus, "down", 0, H / 2, downOpen(focus, 0));
+    if (downOpen(focus, 0)) {
       var groups = [], all = childrenOf(focus), used = {};
       anchors.forEach(function (a) {
         var list = all.filter(function (c) {
@@ -276,7 +295,7 @@
       minX = Math.min(minX, p[0] - W / 2); maxX = Math.max(maxX, p[0] + W / 2);
       minY = Math.min(minY, p[1] - H / 2); maxY = Math.max(maxY, p[1] + H / 2);
     });
-    fit(minX, maxX, minY, maxY);
+    if (keep) bbox = [minX, maxX, minY, maxY]; else fit(minX, maxX, minY, maxY);
     info();
     if (history.replaceState) history.replaceState(null, "", "#" + focus);
   }
@@ -347,6 +366,21 @@
     list(T.siblings, Object.keys(sib).sort());
   }
 
+  // Opens or closes the parents or children behind a round button. The button stays where it was on screen.
+  function flip(t, keyboard) {
+    var id = t.getAttribute("data-id"), dir = t.getAttribute("data-dir"), open = t.getAttribute("aria-expanded") === "true";
+    var sel = 'g.tog[data-id="' + id + '"][data-dir="' + dir + '"]';
+    var before = t.getBoundingClientRect();
+    (dir === "up" ? openUp : openDown)[id] = !open;
+    render(true);
+    var now = view.querySelector(sel);
+    if (!now) return;
+    var after = now.getBoundingClientRect();
+    zoom.x += before.left - after.left; zoom.y += before.top - after.top;
+    applyZoom();
+    if (keyboard) now.focus();
+  }
+
   function setFocus(id) {
     if (!P[id]) return;
     focus = id;
@@ -371,8 +405,8 @@
   host.addEventListener("pointerdown", function (e) {
     pointers[e.pointerId] = local(e);
     // Remember the node now: pointer capture retargets later events to the host.
-    var n = e.target.closest && e.target.closest("g.node");
-    drag = { start: local(e), x: zoom.x, y: zoom.y, moved: false, dist: null, node: n };
+    var n = e.target.closest && e.target.closest("g.node"), t = e.target.closest && e.target.closest("g.tog");
+    drag = { start: local(e), x: zoom.x, y: zoom.y, moved: false, dist: null, node: n, tog: t };
     host.setPointerCapture(e.pointerId);
   });
   host.addEventListener("pointermove", function (e) {
@@ -393,9 +427,10 @@
     delete pointers[e.pointerId];
     host.classList.remove("dragging");
     if (!drag) return;
-    var moved = drag.moved, g = drag.node;
+    var moved = drag.moved, g = drag.node, t = drag.tog;
     if (Object.keys(pointers).length === 0) drag = null;
     if (moved || e.type === "pointercancel") return;
+    if (t) { flip(t, false); return; }
     if (!g) return;
     var id = g.getAttribute("data-id");
     if (clickTimer && clickTimer.id === id) {
@@ -409,6 +444,8 @@
   host.addEventListener("pointerup", end);
   host.addEventListener("pointercancel", end);
   host.addEventListener("keydown", function (e) {
+    var t = e.target.closest && e.target.closest("g.tog");
+    if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); flip(t, true); return; }
     var g = e.target.closest && e.target.closest("g.node");
     if (g && e.key === "Enter") {
       var id = g.getAttribute("data-id");
@@ -423,8 +460,17 @@
   btn("zoom-out", function () { zoomAt(1 / 1.2, host.clientWidth / 2, host.clientHeight / 2); });
   btn("zoom-reset", function () { if (bbox) fit.apply(null, bbox); });
   var upSel = document.getElementById("tree-up"), downSel = document.getElementById("tree-down");
-  if (upSel) { up = +upSel.value; upSel.addEventListener("change", function () { up = +upSel.value; render(); }); }
-  if (downSel) { down = +downSel.value; downSel.addEventListener("change", function () { down = +downSel.value; render(); }); }
+  function depth(u, d) {
+    openUp = {}; openDown = {};
+    up = u; down = d;
+    if (upSel) upSel.value = String(u);
+    if (downSel) downSel.value = String(d);
+    render();
+  }
+  if (upSel) { up = +upSel.value; upSel.addEventListener("change", function () { depth(+upSel.value, down); }); }
+  if (downSel) { down = +downSel.value; downSel.addEventListener("change", function () { depth(up, +downSel.value); }); }
+  btn("tree-expand", function () { depth(99, 99); });
+  btn("tree-collapse", function () { depth(0, 0); });
   window.addEventListener("hashchange", function () {
     var id = location.hash.slice(1);
     if (P[id] && id !== focus) setFocus(id);
