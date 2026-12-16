@@ -18,6 +18,9 @@ All notable changes to this project are documented here. The format follows
 - Tree view: round buttons above and below each person open and close their parents and children, two
   buttons open the whole tree or close it; the generation settings gained "all" and 0 for ancestors.
   Keyboard: Enter or Space on a round button.
+- Tree view: siblings (half siblings included, oldest first) of every person in the direct line, on the
+  outer side of the line; a round arrow beside the person opens and closes them, the expand button opens
+  all of them.
 
 ### Changed
 

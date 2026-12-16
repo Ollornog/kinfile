@@ -9,7 +9,7 @@ einen geprüften, durchsuchbaren und teilbaren Stammbaum.
 - Eine **Akte** je Person, Familie und Quelle; jede Quelle liegt einmal vor und wird per ID zitiert.
 - `kinfile check` findet kaputte Daten, fehlende Belege und Widersprüche und schreibt einen Bericht.
 - `kinfile build` erzeugt eine statische Website, die offline funktioniert (Doppelklick auf `index.html`):
-  interaktiver Stammbaum (jeder Ast einzeln oder alles auf einmal auf- und zuklappbar), Personenseiten, Quellen mit Bildbetrachter, Zeitstrahl, Orte, offene Fragen.
+  interaktiver Stammbaum (Eltern, Kinder und Geschwister jeder Person einzeln oder alles auf einmal auf- und zuklappbar), Personenseiten, Quellen mit Bildbetrachter, Zeitstrahl, Orte, offene Fragen.
 - `kinfile build --public` erzeugt eine **geschwärzte** Ausgabe samt zip: Lebende und private Personen
   werden Platzhalter, private Stellen, private Ereignisse und gesperrte Quellen fallen weg.
 - `kinfile gedcom` exportiert GEDCOM 5.5.1 für andere Genealogie-Programme.
