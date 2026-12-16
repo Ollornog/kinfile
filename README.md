@@ -1,6 +1,7 @@
-# kinfile
+<p align="center"><img src="docs/kinfile.png" width="250" height="250" alt="kinfile logo"></p>
+<h1 align="center">kinfile</h1>
 
-*[Deutsch](README.de.md)*
+<p align="center"><b>English</b> · <a href="i18n/README.de.md">Deutsch</a></p>
 
 `kinfile` keeps a family history archive in plain Markdown files with YAML front matter and turns it into
 a checked, browsable, shareable family tree.

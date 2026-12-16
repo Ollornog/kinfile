@@ -437,9 +437,7 @@ func writeSource(w *writer, a *model.Archive, s *model.Source, repos repoIndex, 
 	if s.Date != "" {
 		notes = append(notes, "Date: "+(&model.Event{Date: s.Date}).ParsedDate().Format(a.Config.Lang))
 	}
-	for _, u := range s.URLs {
-		notes = append(notes, u)
-	}
+	notes = append(notes, s.URLs...)
 	if len(notes) > 0 {
 		w.line(1, "NOTE", strings.Join(notes, "\n"))
 	}

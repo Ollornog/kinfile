@@ -1,8 +1,17 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/).
 
-- First version: `check`, `build` (internal and public edition with zip), `gedcom`, `seal`, `fix-names`, `new`.
+## [Unreleased]
+
+## [0.1.0] - 2026-12-16
+
+### Added
+
+- First version: `check`, `build` (internal and public edition with zip), `gedcom`, `seal`, `fix-names`, `new`,
+  and `version`.
 - Offline HTML site with interactive tree, record pages, sources with lightbox, timeline, places,
   hypotheses and open questions, findings, research and context pages; English and German.
 - Public redaction of living and private persons, private blocks, private events and locked sources,
@@ -14,4 +23,10 @@
   hidden persons.
 - New status `probable` between `confirmed` and `reported`.
 - Range ends may be approximate (`2020~..`, `..1945~`, `1930~..1932`).
-- Person folder names no longer take a year from before/after/between dates (`..1980` gives `x`); source folders keep the first year of a span.
+- Release workflow building linux/amd64 and linux/arm64 binaries with `SHA256SUMS`.
+
+### Changed
+
+- Person folder names no longer take a year from before/after/between dates (`..1980` gives `x`); source
+  folders keep the first year of a span.
+- The program version lives in one place, `internal/version`.

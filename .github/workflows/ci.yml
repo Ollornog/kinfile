@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:   # called twice a night by nightly-repeat.yml (repeatability)
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never cancel on main: every state there needs its own result.
+  # The group starts with the calling workflow: nightly-repeat calls this file and shares `github.ref`.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: Tests and hygiene
+    runs-on: ubuntu-latest   # public repository, so never self-hosted (fork pull requests)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # No module cache: a check that loads from the Actions cache can inherit poisoned modules.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prove that nothing gets skipped silently
+        run: |
+          set -e
+          go version
+          python3 --version
+      - name: check.sh
+        run: scripts/check.sh
+      # A test that fails on the second run is broken. Proven here, not claimed.
+      - name: Second run, repeatability
+        run: scripts/check.sh

@@ -1,6 +1,7 @@
-# kinfile
+<p align="center"><img src="../docs/kinfile.png" width="250" height="250" alt="kinfile-Logo"></p>
+<h1 align="center">kinfile</h1>
 
-*[English](README.md)*
+<p align="center"><a href="../README.md">English</a> · <b>Deutsch</b></p>
 
 `kinfile` führt ein Familienarchiv in schlichten Markdown-Dateien mit YAML-Frontmatter und macht daraus
 einen geprüften, durchsuchbaren und teilbaren Stammbaum.
@@ -40,12 +41,21 @@ Abhängigkeiten: `gopkg.in/yaml.v3`, `github.com/yuin/goldmark`, Go-Standardbibl
 
 ## Aufbau der Ablage
 
+```
+kinfile.yaml                      Einstellungen
+personen/P0016_<slug>/index.md    Personenakte (+ fotos/ oder photos/)
+familien/F0010_<slug>.md          Paar: Partner, Heirat, Trennung, Geschichte
+quellen/Q0101_<jahr>_<titel>/     index.md, original/ (unveränderte Dateien + SHA256SUMS), ausschnitt/ oder excerpts/
+recherche/  kontext/              freie Markdown-Seiten (gerendert; Recherche nur intern)
+ausgabe/                          erzeugt
+```
+
 Die Feldnamen sind englisch, die Ordnernamen frei wählbar (`kinfile.yaml`). Beispiel für ein deutsches Archiv:
 
 ```yaml
 title: Familienarchiv
 lang: de                 # en | de (Oberfläche, Bericht, Datumsformat)
-root_person: P0016
+root_person: P0016       # Anfang des Stammbaums
 report_file: MELDUNGEN.md
 output_internal: intern
 output_public: oeffentlich
@@ -55,21 +65,84 @@ lint:
   forbidden_chars: ["–", "—"]
 ```
 
-Personenfotos liegen in `fotos/` oder `photos/`, abgeleitete Dateien einer Quelle in `ausschnitt/` oder
-`excerpts/`, Originale in `original/`.
+### Person
 
-Elternbeziehungen tragen wie Ereignisse `sources`, `status` und `note`; ohne Quelle erscheinen sie in den
-Meldungen. Status: `confirmed` (belegt), `probable` (wahrscheinlich: Quellen passen zusammen, keine sagt es
-ausdrücklich), `reported` (erzählt), `hypothesis`, `uncertain` (ungeklärt).
+```yaml
+---
+id: P0003
+name: {given: Friedrich August, call: Fritz, surname: Brömmel, birth_surname: , aka: []}
+sex: m                   # m | f | u
+living: false            # false | true | unknown (alles außer false gilt als lebend)
+private: false
+familysearch: ABCD-123
+parents:                 # jeder Verweis braucht eine Quelle, wie ein Ereignis
+  - id: P0007
+    sources: ["Q0102: Nr. 12"]
+    status: confirmed
+  - id: P0100
+    type: adoptive         # biological (Vorgabe) | social | adoptive | foster | step
+    sources: [Q0010]
+    status: probable
+    note: Zog sie ab 1912 auf; eine förmliche Adoption ist nicht belegt.
+events:
+  - type: birth
+    date: 1891-04-12
+    place: Talheim
+    sources: ["Q0001: Nr. 17"]
+---
+## Life / ## Hypotheses / ## Open questions / ## Research / ## Notes
+```
 
-Das vollständige Datenschema (Person, Familie, Quelle, Ereignisarten, Datumsformen, Status, Textverweise
-`[P0016]`, `[Q0101: S. 4]`, Markierungen `[H]` und `[?]`, private Blöcke `<!-- private -->` … `<!-- /private -->`)
-steht in der [englischen README](README.md#archive-layout).
+Ereignisarten: `birth baptism confirmation death burial residence occupation education military religion
+emigration immigration other` (Personen), `engagement marriage separation divorce` (Familien).
+Ereignisfelder: `type date place value sources status note preferred private label`.
 
 Datumsformen: `1893-01-01`, `1893-01`, `1893`, `1918~` (ca.), `..1945` (vor), `1945..` (nach),
 `1918/1919` (eins von beiden), `1930..1932` (zwischen). Ein Bereichsende darf ungefähr sein: `2020~..` (nach ca. 2020).
 Ordnernamen tragen nur genaue, ungefähre und Entweder-oder-Jahre; offene oder begrenzte Bereiche ergeben `x`. Angezeigt bei `lang: de` als „26.03.1965“,
 „ca. 1918“, „vor 1945“, „1918 oder 1919“, „zwischen 1930 und 1932“.
+
+Status: `confirmed` (belegt: eine Quelle sagt es), `probable` (wahrscheinlich: Quellen passen zusammen, keine sagt es
+ausdrücklich), `reported` (erzählt, sekundär), `hypothesis`, `uncertain` (ungeklärt); fehlt er, wird er aus den Quellen
+abgeleitet. Dieselben Felder gelten für Elternverweise; ohne Quelle erscheinen sie in den Meldungen als fehlender Beleg.
+Widersprüchliche Angaben sind getrennte Ereignisse; eines bekommt `preferred: true`.
+
+Textverweise: `[P0016]`, `[F0010]`, `[Q0101]`, `[Q0101: S. 4]`; Markierungen `[H]` (Hypothese) und `[?]` (offen).
+Private Passagen: `<!-- private -->` … `<!-- /private -->`.
+
+Personenfotos liegen in `fotos/` oder `photos/`, abgeleitete Dateien einer Quelle in `ausschnitt/` oder
+`excerpts/`, Originale in `original/`.
+
+### Familie und Quelle
+
+```yaml
+---
+id: F0010
+partners: [P0003, P0004]
+type: marriage           # marriage | partnership | unknown
+events: [{type: marriage, date: 1919-05-17, place: Talheim, sources: [Q0002]}]
+---
+```
+
+```yaml
+---
+id: Q0101
+title: Heiratsurkunde Talheim Nr. 512/1884
+kind: civil-record       # civil-record church-record directory archive-file military newspaper gravestone
+                         # photo letter message oral manuscript index book website tree
+date: 1884-06-24
+author:                  # optional, wird als GEDCOM AUTH exportiert
+repository: Staatsarchiv
+call_number: Standesamtsregister 1884, Bd. 3
+citation: "…"
+urls: ["https://…"]
+quality: {source: original, information: primary}
+people: [P0007, P0008]
+rights: {share: true, note: ""}   # share: false = nie in der öffentlichen Ausgabe
+private: false
+received: 2026-12-15
+---
+```
 
 ## Prüfungen
 
@@ -112,4 +185,4 @@ Ausgabedatei samt zip-Inhalt nach Namen, Geburtsdaten und Texten der lebenden un
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE). Kontakt: mail@ollornog.de
+MIT, siehe [LICENSE](../LICENSE). Kontakt: mail@ollornog.de

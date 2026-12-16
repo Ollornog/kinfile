@@ -1,7 +1,4 @@
 # kinfile build targets. Requires Go (see go.mod for the version).
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -X github.com/Ollornog/kinfile/internal/cli.Version=$(VERSION)
-
 .PHONY: all test lint build clean golden
 
 all: lint test build
@@ -14,7 +11,7 @@ lint:
 	go vet ./...
 
 build:
-	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/kinfile ./cmd/kinfile
+	go build -trimpath -ldflags "-s -w" -o bin/kinfile ./cmd/kinfile
 
 # Rewrite testdata/golden after an intended change; review the diff before committing.
 golden:

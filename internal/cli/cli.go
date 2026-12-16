@@ -19,10 +19,11 @@ import (
 	"github.com/Ollornog/kinfile/internal/redact"
 	"github.com/Ollornog/kinfile/internal/render/html"
 	"github.com/Ollornog/kinfile/internal/seal"
+	"github.com/Ollornog/kinfile/internal/version"
 )
 
-// Version is set at build time with -ldflags "-X github.com/Ollornog/kinfile/internal/cli.Version=…".
-var Version = "dev"
+// Version is the program version, defined once in internal/version.
+var Version = version.Version
 
 const usage = `kinfile - genealogy archive of Markdown files with YAML front matter
 

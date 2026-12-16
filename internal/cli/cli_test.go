@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/Ollornog/kinfile/internal/version"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -390,5 +392,19 @@ func TestUsage(t *testing.T) {
 	}
 	if code, out := run(t, "version"); code != 0 || !strings.HasPrefix(out, "kinfile ") {
 		t.Error("version")
+	}
+}
+
+// The version command and the --version flag both print the single constant of internal/version.
+func TestVersion(t *testing.T) {
+	for _, arg := range []string{"version", "--version"} {
+		var out, errOut bytes.Buffer
+		if code := Run([]string{arg}, &out, &errOut); code != 0 {
+			t.Fatalf("%s: exit code %d: %s", arg, code, errOut.String())
+		}
+		want := "kinfile " + version.Version + "\n"
+		if out.String() != want || !regexp.MustCompile(`^kinfile \d+\.\d+\.\d+\n$`).MatchString(out.String()) {
+			t.Errorf("%s printed %q, want %q", arg, out.String(), want)
+		}
 	}
 }

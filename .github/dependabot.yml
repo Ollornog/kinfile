@@ -1,0 +1,43 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    cooldown:
+      exclude: ["Ollornog/*"]
+      default-days: 3
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
+    groups:
+      # Ollornog/repokit-workflows: auto-merge, nightly gate and compare in one PR (kit 0.96.0).
+      repokit-workflows:
+        patterns: ["Ollornog/repokit-workflows/*"]
+      minor:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+  - package-ecosystem: gomod
+    directory: /
+    cooldown:
+      default-days: 3
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+    groups:
+      minor:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+  # The check tools (staticcheck, govulncheck). Without this entry the pin would age silently.
+  - package-ecosystem: gomod
+    directory: /audit
+    cooldown:
+      default-days: 3
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
+    groups:
+      minor:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
