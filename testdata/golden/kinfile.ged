@@ -1,0 +1,404 @@
+0 HEAD
+1 SOUR KINFILE
+2 VERS dev
+2 NAME kinfile
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 LANG German
+1 SUBM @SUBM1@
+1 NOTE Familienarchiv Brömmel (Testdaten)
+0 @SUBM1@ SUBM
+1 NAME Familienarchiv Brömmel (Testdaten)
+0 @P0001@ INDI
+1 NAME Friedrich Wilhelm /Brömmel/
+2 GIVN Friedrich Wilhelm
+2 SURN Brömmel
+2 NICK Fritz
+1 SEX M
+1 BIRT
+2 DATE 12 APR 1880
+2 PLAC Kleinweiler
+2 SOUR @Q0003@
+3 PAGE S. 1
+3 QUAY 1
+1 OCCU Schmied
+2 DATE ABT 1905
+2 SOUR @Q0003@
+3 QUAY 1
+1 DEAT
+2 DATE 3 NOV 1950
+2 PLAC Kleinweiler
+2 SOUR @Q0003@
+3 QUAY 1
+1 FAMS @F0001@
+1 NOTE ## Leben
+2 CONT
+2 CONT Fritz war Schmied in Kleinweiler [Q0003: S. 1]. Er heiratete 1905 [P0002], siehe [F0001].
+2 CONT Ein Foto aus dem Turnverein zeigt ihn [Q0004].
+0 @P0002@ INDI
+1 NAME Auguste /Brömmel/
+2 GIVN Auguste
+2 SURN Brömmel
+2 TYPE married
+1 NAME Auguste /Quastenberg/
+2 TYPE birth
+1 SEX F
+1 BIRT
+2 DATE 1885
+2 PLAC Oberheide
+2 SOUR @Q0003@
+3 QUAY 1
+1 DEAT
+2 DATE BEF 1961
+2 PLAC Kleinweiler
+2 SOUR @Q0003@
+3 QUAY 1
+1 FAMS @F0001@
+1 NOTE ## Leben
+2 CONT
+2 CONT Auguste stammte aus Oberheide – so steht es im Stammbuch [Q0003].
+0 @P0003@ INDI
+1 NAME Heinrich /Brömmel/
+2 GIVN Heinrich
+2 SURN Brömmel
+1 SEX M
+1 BIRT
+2 DATE 2 MAR 1906
+2 PLAC Kleinweiler
+2 SOUR @Q0001@
+3 PAGE Nr. 17
+3 QUAY 3
+2 NOTE Preferred
+3 CONT Standesamt geht vor Familienüberlieferung.
+1 BIRT
+2 DATE 1907
+2 PLAC Kleinweiler
+2 SOUR @Q0003@
+3 PAGE S. 3
+3 QUAY 1
+1 EVEN
+2 TYPE Military
+2 DATE BET 1939 AND 1945
+2 NOTE Wehrmacht, Sanitäter
+2 SOUR @Q0003@
+3 QUAY 1
+2 NOTE Status: reported
+1 DEAT
+2 DATE 30 AUG 1975
+2 PLAC Neustadt am Fluss
+2 SOUR @Q0007@
+3 QUAY 1
+1 FAMC @F0001@
+2 PEDI birth
+1 FAMS @F0002@
+1 OBJE
+2 FILE ../personen/P0003_broemmel-heinrich_1906-1975/fotos/heinrich-1930.png
+3 FORM png
+2 TITL heinrich-1930.png
+1 NOTE ## Leben
+2 CONT
+2 CONT Heinrich wurde laut Standesamt 1906 geboren [Q0001: Nr. 17], laut Stammbuch 1907 [Q0003: S. 3].
+2 CONT
+2 CONT ## Hypothesen
+2 CONT
+2 CONT - [H] Er könnte als Sanitäter in Frankreich gewesen sein, weil eine Postkarte aus Reims existiert.
+2 CONT
+2 CONT ## Offene Fragen
+2 CONT
+2 CONT - [?] Wo liegt er begraben?
+0 @P0004@ INDI
+1 NAME Gertrud /Brömmel/
+2 GIVN Gertrud
+2 SURN Brömmel
+2 TYPE married
+1 NAME Gertrud /Zinnober/
+2 TYPE birth
+1 SEX F
+1 BIRT
+2 DATE 1 JUL 1910
+2 PLAC Talheim
+2 SOUR @Q0002@
+3 QUAY 2
+1 DEAT
+2 DATE 24 DEC 1990
+2 PLAC Neustadt am Fluss
+2 SOUR @Q0007@
+3 QUAY 1
+1 FAMS @F0002@
+1 NOTE ## Leben
+2 CONT
+2 CONT Gertrud kam aus Talheim [Q0002].
+0 @P0005@ INDI
+1 NAME Klaus-Dieter /Brömmel/
+2 GIVN Klaus-Dieter
+2 SURN Brömmel
+2 NICK Klaus
+1 SEX M
+1 BIRT
+2 DATE 15 JAN 1940
+2 PLAC Neustadt am Fluss
+2 SOUR @Q0003@
+3 QUAY 1
+1 RESI
+2 DATE BET 1965 AND 1980
+2 PLAC Neustadt am Fluss
+2 ADDR Mühlgasse 3
+2 SOUR @Q0003@
+3 QUAY 1
+1 RESI
+2 DATE 2005
+2 ADDR Pflegeheim Sonnenhang
+2 SOUR @Q0006@
+3 QUAY 3
+1 DEAT
+2 DATE 10 OCT 2010
+2 PLAC Neustadt am Fluss
+2 SOUR @Q0007@
+3 QUAY 1
+1 FAMC @F0002@
+2 PEDI birth
+1 FAMS @F0003@
+1 REFN TEST-001
+2 TYPE FamilySearch
+1 NOTE ## Leben
+2 CONT
+2 CONT Klaus heiratete 1965 [P0006] ([F0003]). Ihr Sohn ist [P0007]; später kam [P0008] in die Familie.
+2 CONT Ein Hochzeitsfoto zeigt ihn mit seinem Sohn [Q0005].
+2 CONT
+2 CONT <!-- private -->
+2 CONT Klaus hatte eine GEHEIMDIAGNOSE-XYZ, siehe Nachricht [Q0006].
+2 CONT <!-- /private -->
+2 CONT
+2 CONT ## Hypothesen
+2 CONT
+2 CONT - [H] Der Name Klaus-Dieter geht auf einen Paten zurück.
+2 CONT
+2 CONT ## Offene Fragen
+2 CONT
+2 CONT - [?] Wer war der Pate?
+0 @P0006@ INDI
+1 NAME Hannelore /Brömmel/
+2 GIVN Hannelore
+2 SURN Brömmel
+2 NICK Hanne
+2 TYPE married
+1 NAME Hannelore /Morgenroth/
+2 TYPE birth
+1 SEX F
+1 BIRT
+2 DATE 14 JUN 1945
+2 PLAC Lindenau
+2 SOUR @Q0006@
+3 QUAY 3
+1 OCCU Bibliothekarin LIVINGJOB
+2 SOUR @Q0006@
+3 QUAY 3
+1 FAMS @F0003@
+1 NOTE ## Leben
+2 CONT
+2 CONT Hannelore TEXT-DER-LEBENDEN erzählt gern von früher.
+0 @P0007@ INDI
+1 NAME Jasper /Brömmel/
+2 GIVN Jasper
+2 SURN Brömmel
+1 SEX M
+1 BIRT
+2 DATE 29 FEB 1968
+2 PLAC Neustadt am Fluss
+2 SOUR @Q0006@
+3 QUAY 3
+1 FAMC @F0003@
+2 PEDI birth
+1 FAMS @F0004@
+1 OBJE
+2 FILE ../personen/P0007_broemmel-jasper_1968-/fotos/jasper-portrait.png
+3 FORM png
+2 TITL jasper-portrait.png
+1 NOTE ## Leben
+2 CONT
+2 CONT Jasper JASPERTEXT-QWE lebt in Hafenstadt.
+0 @P0008@ INDI
+1 NAME Wiebke /Sturmfels/
+2 GIVN Wiebke
+2 SURN Sturmfels
+1 SEX F
+1 BIRT
+2 DATE ABT 1972
+2 PLAC Ferndorf
+2 SOUR @Q0006@
+3 QUAY 3
+1 FAMC @F0003@
+2 PEDI adopted
+1 NOTE ## Leben
+2 CONT
+2 CONT Wiebke PRIVATTEXT-WIEBKE wurde adoptiert.
+0 @P0009@ INDI
+1 NAME Ottilie /Brömmel/
+2 GIVN Ottilie
+2 SURN Brömmel
+1 SEX F
+1 BIRT
+2 DATE 9 SEP 1908
+2 PLAC Kleinweiler
+2 SOUR @Q0003@
+3 QUAY 1
+1 BAPM
+2 DATE 20 SEP 1908
+2 PLAC Kleinweiler
+2 NOTE Status: unsourced
+1 FAMC @F0001@
+2 PEDI birth
+1 NOTE ## Leben
+2 CONT
+2 CONT Ottilie ist nur aus dem Stammbuch bekannt. Ein Vetter [P0099] wird erwähnt.
+0 @P0010@ INDI
+1 NAME Emil /Trautwein/
+2 GIVN Emil
+2 SURN Trautwein
+1 SEX M
+1 BIRT
+2 DATE BET 1890 AND 1891
+2 PLAC Talheim
+2 SOUR @Q0002@
+3 QUAY 2
+1 DEAT
+2 DATE JUN 1944
+2 PLAC Talheim
+2 SOUR @Q0002@
+3 QUAY 2
+1 NOTE Trauzeuge bei der Hochzeit [F0002].
+0 @P0011@ INDI
+1 NAME Mareike /Ostendorf/
+2 GIVN Mareike
+2 SURN Ostendorf
+1 SEX F
+1 BIRT
+2 DATE 11 NOV 1970
+2 PLAC Hafenstadt
+2 SOUR @Q0006@
+3 QUAY 3
+1 FAMS @F0004@
+0 @F0001@ FAM
+1 HUSB @P0001@
+1 WIFE @P0002@
+1 CHIL @P0003@
+1 CHIL @P0009@
+1 MARR
+2 DATE 20 MAY 1905
+2 PLAC Oberheide
+2 SOUR @Q0003@
+3 PAGE S. 2
+3 QUAY 1
+1 NOTE Hochzeit in Oberheide.
+0 @F0002@ FAM
+1 HUSB @P0003@
+1 WIFE @P0004@
+1 CHIL @P0005@
+1 MARR
+2 DATE 16 APR 1932
+2 PLAC Talheim
+2 SOUR @Q0002@
+3 PAGE Nr. 5/1932
+3 QUAY 2
+1 NOTE Heinrich und Gertrud heirateten in Talheim [Q0002: Nr. 5/1932].
+0 @F0003@ FAM
+1 HUSB @P0005@
+1 WIFE @P0006@
+1 CHIL @P0007@
+1 CHIL @P0008@
+1 MARR
+2 DATE 8 MAY 1965
+2 PLAC Lindenau
+2 SOUR @Q0007@
+3 QUAY 1
+1 NOTE Klaus und Hannelore Morgenroth heirateten in Lindenau.
+2 CONT
+2 CONT <!-- private -->
+2 CONT Die Ehe war schwierig FAMILIENKONFLIKT-ABC.
+2 CONT <!-- /private -->
+0 @F0004@ FAM
+1 HUSB @P0007@
+1 WIFE @P0011@
+1 ENGA
+2 DATE 24 DEC 1994
+2 PLAC Hafenstadt
+2 SOUR @Q0005@
+3 QUAY 3
+1 NOTE Jasper und Mareike PAARTEXT-LEBENDE.
+0 @Q0001@ SOUR
+1 TITL Geburtsregister Kleinweiler Nr. 17/1906 (Heinrich Brömmel)
+1 REPO @R1@
+2 CALN Best. 12 Nr. 345
+1 ABBR Q0001 civil-record
+1 NOTE Kreisarchiv Musterkreis, Best. 12 Nr. 345, Standesamt Kleinweiler, Geburten 1906, Nr. 17
+2 CONT Date: 03.03.1906
+1 TEXT ## Inhalt
+2 CONT
+2 CONT Geburt des Heinrich am 2. März 1906.
+1 OBJE
+2 FILE ../quellen/Q0001_1906_geburtsregister-kleinweiler-17/original/scan-seite-1.png
+3 FORM png
+2 TITL scan-seite-1.png
+0 @Q0002@ SOUR
+1 TITL Heiratsregister Talheim Nr. 5/1932
+1 REPO @R1@
+1 ABBR Q0002 civil-record
+1 NOTE Kreisarchiv Musterkreis, Standesamt Talheim, Heiraten 1932, Nr. 5
+2 CONT Date: 16.04.1932
+2 CONT https://example.org/talheim/1932/5
+1 TEXT ## Inhalt
+2 CONT
+2 CONT Heirat Heinrich Brömmel und Gertrud Zinnober; Trauzeuge Emil Trautwein.
+0 @Q0003@ SOUR
+1 TITL Stammbuch der Familie Brömmel
+1 ABBR Q0003 manuscript
+1 NOTE Date: ca. 1950
+1 TEXT ## Inhalt
+2 CONT
+2 CONT Handschriftliches Stammbuch.
+1 OBJE
+2 FILE ../quellen/Q0003_1950_stammbuch-broemmel/original/seite-1.png
+3 FORM png
+2 TITL seite-1.png
+1 OBJE
+2 FILE ../quellen/Q0003_1950_stammbuch-broemmel/ausschnitt/seite-1-ausschnitt.png
+3 FORM png
+2 TITL seite-1-ausschnitt.png
+0 @Q0004@ SOUR
+1 TITL Turnverein Kleinweiler 1912 GESPERRTE-QUELLE-TITEL
+1 REPO @R2@
+1 ABBR Q0004 photo
+1 NOTE Date: 1912
+1 TEXT ## Inhalt
+2 CONT
+2 CONT GESPERRTER-QUELLENTEXT-TURNFOTO
+1 OBJE
+2 FILE ../quellen/Q0004_1912_turnverein-foto/original/turnfoto.png
+3 FORM png
+2 TITL turnfoto.png
+0 @Q0005@ SOUR
+1 TITL Verlobungsfoto 1994
+1 ABBR Q0005 photo
+1 NOTE Date: 24.12.1994
+1 TEXT Foto von der Verlobungsfeier.
+1 OBJE
+2 FILE ../quellen/Q0005_1994_hochzeitsfoto/original/verlobung.png
+3 FORM png
+2 TITL verlobung.png
+0 @Q0006@ SOUR
+1 TITL Nachricht von Hannelore PRIVATQUELLE-TITEL
+1 ABBR Q0006 message
+1 NOTE Date: 01.03.2025
+2 CONT https://example.org/private
+1 TEXT PRIVATQUELLE-INHALT
+0 @Q0007@ SOUR
+1 TITL Sammlung von Sterbeanzeigen
+1 ABBR Q0007 newspaper
+1 TEXT Ausgeschnittene Anzeigen, Quelle unbekannt.
+0 @R1@ REPO
+1 NAME Kreisarchiv Musterkreis
+0 @R2@ REPO
+1 NAME Vereinsarchiv Kleinweiler
+0 TRLR

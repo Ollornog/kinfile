@@ -1,0 +1,17 @@
+# Fictional test archive. All persons, places and sources are invented.
+title: Familienarchiv Brömmel (Testdaten)
+lang: de
+root_person: P0005
+report_file: MELDUNGEN.md
+output_internal: intern
+output_public: oeffentlich
+dirs:
+  people: personen
+  families: familien
+  sources: quellen
+  research: recherche
+  context: kontext
+  output: ausgabe
+  archive: archiv
+lint:
+  forbidden_chars: ["\u2013", "\u2014"]

@@ -1,0 +1,394 @@
+package cli
+
+import (
+	"archive/zip"
+	"bytes"
+	"flag"
+	"io"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "rewrite golden files")
+
+// copyTestdata copies testdata/archive into a temporary folder (commands write into the archive).
+func copyTestdata(t *testing.T) string {
+	t.Helper()
+	src := filepath.Join("..", "..", "testdata", "archive")
+	dst := filepath.Join(t.TempDir(), "archive")
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, b, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dst
+}
+
+func run(t *testing.T, args ...string) (int, string) {
+	t.Helper()
+	var out, errb bytes.Buffer
+	code := Run(args, &out, &errb)
+	return code, out.String() + errb.String()
+}
+
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	file := filepath.Join("..", "..", "testdata", "golden", name)
+	if *update {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatalf("%v (run go test ./internal/cli -update)", err)
+	}
+	if string(want) != got {
+		t.Errorf("%s differs from golden file (run go test ./internal/cli -update after checking the change)\n--- got ---\n%s", name, got)
+	}
+}
+
+func TestGoldenCheckReport(t *testing.T) {
+	dir := copyTestdata(t)
+	code, out := run(t, "check", dir)
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1 (test data contains one error)\n%s", code, out)
+	}
+	report, err := os.ReadFile(filepath.Join(dir, "MELDUNGEN.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "MELDUNGEN.md", string(report))
+}
+
+func TestGoldenGedcom(t *testing.T) {
+	dir := copyTestdata(t)
+	if code, out := run(t, "gedcom", dir); code != 0 {
+		t.Fatal(out)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "ausgabe", "kinfile.ged"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "kinfile.ged", string(b))
+}
+
+// secrets are strings from the test data that must never appear in public output: names, birth
+// dates and texts of living and private persons, private blocks, locked and private sources,
+// research pages and private context pages.
+var secrets = []string{
+	// P0006 Hannelore Morgenroth (living)
+	"Hannelore", "Morgenroth", "Hanne", "1945-06-14", "14.06.1945", "14 JUN 1945", "TEXT-DER-LEBENDEN", "LIVINGJOB", "Bibliothekarin",
+	// P0007 Jasper (living) and his photo
+	"Jasper", "1968-02-29", "29.02.1968", "29 FEB 1968", "JASPERTEXT-QWE", "jasper-portrait",
+	// P0008 Wiebke Sturmfels (private)
+	"Wiebke", "Sturmfels", "PRIVATTEXT-WIEBKE", "Ferndorf",
+	// P0011 Mareike Ostendorf (living) and the family of two living partners
+	"Mareike", "Ostendorf", "1970-11-11", "11.11.1970", "PAARTEXT-LEBENDE",
+	// private blocks and events
+	"GEHEIMDIAGNOSE-XYZ", "FAMILIENKONFLIKT-ABC", "Pflegeheim", "Sonnenhang",
+	// locked source (rights.share: false) and private source
+	"GESPERRTE-QUELLE-TITEL", "GESPERRTER-QUELLENTEXT-TURNFOTO", "Nur zur privaten Nutzung", "turnfoto",
+	"PRIVATQUELLE-TITEL", "PRIVATQUELLE-INHALT", "example.org/private",
+	// photo source that shows a living person
+	"verlobung.png",
+	// research and private context pages
+	"RECHERCHE-INTERN", "Recherchetagebuch", "KONTEXT-PRIVATBLOCK", "KONTEXT-GEHEIMSEITE",
+	// folder names (contain names and years)
+	"morgenroth-hannelore", "broemmel-jasper",
+}
+
+type outFile struct {
+	name string
+	data []byte
+}
+
+func readTree(t *testing.T, root string) []outFile {
+	t.Helper()
+	var out []outFile
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, p)
+		out = append(out, outFile{rel, b})
+		if strings.HasSuffix(p, ".zip") {
+			zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+			if err != nil {
+				return err
+			}
+			for _, f := range zr.File {
+				rc, err := f.Open()
+				if err != nil {
+					return err
+				}
+				data, _ := io.ReadAll(rc)
+				rc.Close()
+				out = append(out, outFile{rel + "!" + f.Name, data})
+				out = append(out, outFile{rel + "!name", []byte(f.Name)})
+			}
+		}
+		out = append(out, outFile{rel + "!name", []byte(rel)})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestPublicBuildLeaksNothing(t *testing.T) {
+	dir := copyTestdata(t)
+	if code, out := run(t, "build", dir, "--public"); code != 0 {
+		t.Fatal(out)
+	}
+	if code, out := run(t, "gedcom", "--public", dir); code != 0 {
+		t.Fatal(out)
+	}
+	pubDir := filepath.Join(dir, "ausgabe", "oeffentlich")
+	files := readTree(t, filepath.Join(dir, "ausgabe"))
+	if len(files) < 20 {
+		t.Fatalf("too few output files: %d", len(files))
+	}
+	sawZip, sawJSON := false, false
+	for _, f := range files {
+		if strings.Contains(f.name, "oeffentlich.zip!") {
+			sawZip = true
+		}
+		if bytes.Contains(f.data, []byte(`id="kf-data"`)) {
+			sawJSON = true
+		}
+		for _, s := range secrets {
+			if bytes.Contains(bytes.ToLower(f.data), bytes.ToLower([]byte(s))) {
+				t.Errorf("public output %s contains %q", f.name, s)
+			}
+		}
+	}
+	if !sawZip || !sawJSON {
+		t.Errorf("zip content checked: %v, embedded JSON checked: %v", sawZip, sawJSON)
+	}
+	// Placeholders must be there instead.
+	idx, _ := os.ReadFile(filepath.Join(pubDir, "index.html"))
+	if !bytes.Contains(idx, []byte("Lebende Person")) || !bytes.Contains(idx, []byte("Private Person")) {
+		t.Error("placeholders missing in tree data")
+	}
+	// No record page for hidden persons, none for withheld sources and families.
+	for _, name := range []string{"P0006.html", "P0007.html", "P0008.html", "P0011.html", "Q0004.html", "Q0006.html", "F0004.html", "findings.html"} {
+		if _, err := os.Stat(filepath.Join(pubDir, name)); err == nil {
+			t.Errorf("public output has %s", name)
+		}
+	}
+	p5, _ := os.ReadFile(filepath.Join(pubDir, "P0005.html"))
+	if !bytes.Contains(p5, []byte("Lebende Person")) || !bytes.Contains(p5, []byte("Klaus")) {
+		t.Error("P0005 page should name Klaus and show placeholders for living relatives")
+	}
+	p1, _ := os.ReadFile(filepath.Join(pubDir, "P0001.html"))
+	if !bytes.Contains(p1, []byte("nicht öffentliche Quelle")) {
+		t.Error("reference to locked source should read 'nicht öffentliche Quelle'")
+	}
+	assertSelfContained(t, pubDir, true)
+}
+
+// The leak test must not pass vacuously: the internal build does contain the secrets.
+func TestInternalBuildContainsEverything(t *testing.T) {
+	dir := copyTestdata(t)
+	if code, out := run(t, "build", dir); code != 0 {
+		t.Fatal(out)
+	}
+	files := readTree(t, filepath.Join(dir, "ausgabe", "intern"))
+	var all []byte
+	for _, f := range files {
+		all = append(all, f.data...)
+	}
+	for _, s := range []string{"Hannelore", "Jasper", "Wiebke", "Mareike", "GEHEIMDIAGNOSE-XYZ", "FAMILIENKONFLIKT-ABC",
+		"GESPERRTER-QUELLENTEXT-TURNFOTO", "PRIVATQUELLE-INHALT", "RECHERCHE-INTERN", "KONTEXT-GEHEIMSEITE", "turnfoto", "jasper-portrait"} {
+		if !bytes.Contains(all, []byte(s)) {
+			t.Errorf("internal output lacks %q", s)
+		}
+	}
+	assertSelfContained(t, filepath.Join(dir, "ausgabe", "intern"), false)
+}
+
+var refRe = regexp.MustCompile(`(?:href|src)="([^"]*)"`)
+var forbiddenRe = regexp.MustCompile(`(?i)(<script[^>]+src="https?:|<link[^>]+href="https?:|<img[^>]+src="https?:|url\(\s*['"]?https?:|@import|fetch\(|XMLHttpRequest)`)
+
+// assertSelfContained checks that every relative link resolves to an existing file and that
+// nothing is loaded from third parties. Public builds must not link outside their folder.
+func assertSelfContained(t *testing.T, dir string, public bool) {
+	t.Helper()
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		ext := filepath.Ext(p)
+		if ext != ".html" && ext != ".css" && ext != ".js" {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if m := forbiddenRe.Find(b); m != nil {
+			t.Errorf("%s loads external or dynamic content: %s", p, m)
+		}
+		for _, m := range refRe.FindAllSubmatch(b, -1) {
+			ref := string(m[1])
+			if ref == "" || ref == "#" || strings.HasPrefix(ref, "#") || regexp.MustCompile(`^[a-z]+:`).MatchString(ref) {
+				continue
+			}
+			ref, _, _ = strings.Cut(ref, "#")
+			un, err := url.PathUnescape(ref)
+			if err != nil {
+				t.Errorf("%s: bad link %q", p, ref)
+				continue
+			}
+			target := filepath.Clean(filepath.Join(filepath.Dir(p), filepath.FromSlash(un)))
+			if public && !strings.HasPrefix(target, dir+string(filepath.Separator)) {
+				t.Errorf("%s links outside the public folder: %s", p, ref)
+			}
+			if _, err := os.Stat(target); err != nil {
+				t.Errorf("%s: broken link %s", filepath.Base(p), ref)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBuildRefusesForeignFolder(t *testing.T) {
+	dir := copyTestdata(t)
+	out := filepath.Join(dir, "ausgabe", "intern")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, "important.txt"), []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := run(t, "build", dir); code == 0 {
+		t.Error("build cleared a folder it did not create")
+	}
+	if _, err := os.Stat(filepath.Join(out, "important.txt")); err != nil {
+		t.Error("foreign file deleted")
+	}
+}
+
+func TestSeal(t *testing.T) {
+	dir := copyTestdata(t)
+	q3 := filepath.Join(dir, "quellen", "Q0003_1950_stammbuch-broemmel", "original")
+	q1 := filepath.Join(dir, "quellen", "Q0001_1906_geburtsregister-kleinweiler-17", "original")
+	// New file: sealed.
+	code, out := run(t, "seal", dir)
+	if code != 0 || !strings.Contains(out, "added Q0003") {
+		t.Fatalf("seal: %d %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(q3, "SHA256SUMS")); err != nil {
+		t.Fatal("SHA256SUMS not written")
+	}
+	// Changed file: reported, not re-sealed, check reports an error.
+	before, _ := os.ReadFile(filepath.Join(q1, "SHA256SUMS"))
+	if err := os.WriteFile(filepath.Join(q1, "scan-seite-1.png"), []byte("tampered"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out = run(t, "seal", dir)
+	if code != 1 || !strings.Contains(out, "changed Q0001") {
+		t.Errorf("seal with changed original: %d %s", code, out)
+	}
+	after, _ := os.ReadFile(filepath.Join(q1, "SHA256SUMS"))
+	if !bytes.Equal(before, after) {
+		t.Error("changed original was re-sealed without --force")
+	}
+	run(t, "check", dir)
+	report, _ := os.ReadFile(filepath.Join(dir, "MELDUNGEN.md"))
+	if !strings.Contains(string(report), "Original seit dem Versiegeln verändert") {
+		t.Error("check does not report the changed original")
+	}
+	// --force re-seals.
+	if code, out := run(t, "seal", dir, "--force"); code != 0 || !strings.Contains(out, "resealed") {
+		t.Errorf("seal --force: %d %s", code, out)
+	}
+	if code, out := run(t, "seal", dir); code != 0 || !strings.Contains(out, "nothing changed") {
+		t.Errorf("seal after force: %d %s", code, out)
+	}
+}
+
+func TestFixNames(t *testing.T) {
+	dir := copyTestdata(t)
+	code, out := run(t, "fix-names", "--dry-run", dir)
+	if code != 0 || !strings.Contains(out, "would rename personen/P0004_zinnober-gertrud_1910-1999 -> personen/P0004_zinnober-gertrud_1910-1990") {
+		t.Fatalf("dry run: %d %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "personen", "P0004_zinnober-gertrud_1910-1999")); err != nil {
+		t.Fatal("dry run renamed")
+	}
+	if code, out := run(t, "fix-names", dir); code != 0 {
+		t.Fatal(out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "personen", "P0004_zinnober-gertrud_1910-1990", "index.md")); err != nil {
+		t.Fatal("not renamed")
+	}
+	if _, out := run(t, "fix-names", dir); !strings.Contains(out, "up to date") {
+		t.Errorf("second run: %s", out)
+	}
+}
+
+func TestNew(t *testing.T) {
+	dir := copyTestdata(t)
+	code, out := run(t, "new", "person", dir)
+	if code != 0 || !strings.Contains(out, "P0012_new") {
+		t.Fatalf("new person: %d %s", code, out)
+	}
+	if code, out := run(t, "new", "source", dir); code != 0 || !strings.Contains(out, "Q0008_x_new") {
+		t.Fatalf("new source: %s", out)
+	}
+	if code, out := run(t, "new", "family", dir); code != 0 || !strings.Contains(out, "F0005_new.md") {
+		t.Fatalf("new family: %s", out)
+	}
+	// The skeletons must load without YAML errors.
+	run(t, "check", dir)
+	report, _ := os.ReadFile(filepath.Join(dir, "MELDUNGEN.md"))
+	if strings.Contains(string(report), "Frontmatter nicht lesbar") {
+		t.Errorf("skeleton does not parse:\n%s", report)
+	}
+	if code, _ := run(t, "new", "dog", dir); code == 0 {
+		t.Error("unknown kind accepted")
+	}
+}
+
+func TestUsage(t *testing.T) {
+	if code, _ := run(t); code != 2 {
+		t.Error("no args")
+	}
+	if code, _ := run(t, "frobnicate"); code != 2 {
+		t.Error("unknown command")
+	}
+	if code, out := run(t, "version"); code != 0 || !strings.HasPrefix(out, "kinfile ") {
+		t.Error("version")
+	}
+}

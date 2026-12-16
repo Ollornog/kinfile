@@ -1,0 +1,65 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="generator" content="kinfile {{version}}">
+<title>{{.Title}} · {{title}}</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="{{if public}}ed-public{{else}}ed-internal{{end}}">
+<a class="skip" href="#main">{{t "ui.skip"}}</a>
+<header class="site">
+  <div class="brand"><a href="index.html">{{title}}</a>
+    <span class="edition">{{if public}}🌐 {{t "ui.public"}}{{else}}🔒 {{t "ui.internal"}}{{end}}</span></div>
+  <nav aria-label="Navigation">
+    <a href="index.html"{{if eq .Nav "tree"}} aria-current="page"{{end}}>{{t "nav.tree"}}</a>
+    <a href="people.html"{{if eq .Nav "people"}} aria-current="page"{{end}}>{{t "nav.people"}}</a>
+    <a href="families.html"{{if eq .Nav "families"}} aria-current="page"{{end}}>{{t "nav.families"}}</a>
+    <a href="sources.html"{{if eq .Nav "sources"}} aria-current="page"{{end}}>{{t "nav.sources"}}</a>
+    <a href="timeline.html"{{if eq .Nav "timeline"}} aria-current="page"{{end}}>{{t "nav.timeline"}}</a>
+    <a href="places.html"{{if eq .Nav "places"}} aria-current="page"{{end}}>{{t "nav.places"}}</a>
+    <a href="questions.html"{{if eq .Nav "questions"}} aria-current="page"{{end}}>{{t "nav.questions"}}</a>
+    {{if haspages}}<a href="pages.html"{{if eq .Nav "pages"}} aria-current="page"{{end}}>{{t "nav.pages"}}</a>{{end}}
+    {{if hasfinding}}<a href="findings.html"{{if eq .Nav "findings"}} aria-current="page"{{end}}>{{t "nav.findings"}}</a>{{end}}
+  </nav>
+</header>
+<main id="main">
+{{end}}
+
+{{define "foot"}}
+</main>
+<footer class="site"><p>{{t "ui.generated"}} {{version}} · {{if public}}{{t "ui.public"}}{{else}}{{t "ui.internal"}}{{end}}</p></footer>
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true">
+  <button type="button" class="lb-close" aria-label="{{t "ui.close"}}">✕ {{t "ui.close"}}</button>
+  <button type="button" class="lb-prev" aria-label="{{t "ui.prev"}}">‹</button>
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button type="button" class="lb-next" aria-label="{{t "ui.next"}}">›</button>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
+{{end}}
+
+{{define "findinglist"}}{{if .}}<ul class="findings">{{range .}}<li class="sev-{{sevclass .}}"><span class="sev">{{sev .}}</span> {{.Message}}</li>{{end}}</ul>{{end}}{{end}}
+
+{{define "events"}}
+<div class="table-wrap"><table class="events">
+<thead><tr><th>{{t "ui.event"}}</th><th>{{t "ui.date"}}</th><th>{{t "ui.place"}}</th><th>{{t "ui.value"}}</th><th>{{t "ui.sourcescol"}}</th><th>{{t "ui.status"}}</th></tr></thead>
+<tbody>
+{{range .}}<tr class="{{if .Alternative}}alt{{end}}{{if .E.Private}} private{{end}}">
+<td>{{evlabel .E}}{{if .E.Preferred}} <span class="badge">★ {{t "ui.preferred"}}</span>{{end}}{{if .Alternative}} <span class="badge">↔ {{t "ui.alternative"}}</span>{{end}}{{if .E.Private}} <span class="badge">🔒 {{t "ui.privateev"}}</span>{{end}}</td>
+<td>{{date .E.Date}}</td>
+<td>{{.E.Place}}</td>
+<td>{{.E.Value}}{{if .E.Note}}<div class="note">{{.E.Note}}</div>{{end}}</td>
+<td>{{cites .E}}</td>
+<td>{{status .E}}</td>
+</tr>
+{{else}}<tr><td colspan="6">{{t "ui.none"}}</td></tr>{{end}}
+</tbody></table></div>
+{{end}}
+
+{{define "rels"}}{{if .}}<ul class="rels">{{range .}}<li>{{.Link}}{{if .Note}} <span class="badge">{{.Note}}</span>{{end}}{{if .Evidence}}<div class="rel-evidence">{{.Evidence}}</div>{{end}}</li>{{end}}</ul>{{else}}<p class="muted">{{t "ui.none"}}</p>{{end}}{{end}}
+
+{{define "gallery"}}{{if .}}<div class="gallery">{{range .}}{{if .Image}}<figure><a class="lb" href="{{.URL}}" data-caption="{{.Name}}"><img src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a><figcaption>{{.Name}}{{if .Caption}} · {{.Caption}}{{end}}</figcaption></figure>{{else}}<figure class="file"><a href="{{.URL}}">📄 {{.Name}}</a></figure>{{end}}{{end}}</div>{{end}}{{end}}

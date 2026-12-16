@@ -1,0 +1,183 @@
+# kinfile
+
+*[Deutsch](README.de.md)*
+
+`kinfile` keeps a family history archive in plain Markdown files with YAML front matter and turns it into
+a checked, browsable, shareable family tree.
+
+- One **record** per person, family and source; sources live once and are cited by ID.
+- `kinfile check` finds broken data, missing evidence and contradictions and writes a findings report.
+- `kinfile build` renders a static website that works offline (double-click `index.html`), with an
+  interactive tree, person pages, sources with image viewer, timeline, places and open questions.
+- `kinfile build --public` writes a **redacted** edition plus zip: living and private persons become
+  placeholders, private passages, private events and locked sources are removed.
+- `kinfile gedcom` exports GEDCOM 5.5.1 for other genealogy programs.
+
+No database, no server, no network access. Everything the site needs is embedded; nothing is loaded
+from third parties.
+
+## Build
+
+```sh
+go build -o kinfile ./cmd/kinfile      # or: make build  (writes bin/kinfile)
+make test lint                         # go test, gofmt, go vet
+```
+
+Dependencies: `gopkg.in/yaml.v3`, `github.com/yuin/goldmark`, the Go standard library.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `kinfile check [dir]` | Load and check everything, write the report (`report_file`, default `FINDINGS.md`) into the archive root. Exit code 1 if there are errors. |
+| `kinfile build [dir] [--public]` | Render HTML to `<output>/<output_internal>/` or `<output>/<output_public>/` (+ `.zip`). |
+| `kinfile gedcom [dir] [--public]` | Write `<output>/kinfile.ged` or `<output>/kinfile-public.ged`. |
+| `kinfile seal [dir] [--force] [--dry-run]` | Write `original/SHA256SUMS` per source. New files are added; changed or missing files are reported and only re-sealed with `--force`. |
+| `kinfile fix-names [dir] [--dry-run]` | Rename folders and files to `<ID>_<slug>`. |
+| `kinfile new person\|family\|source [dir]` | Create the next free ID with a skeleton. |
+
+`dir` defaults to the current directory. Flags may come before or after it.
+
+## Archive layout
+
+```
+kinfile.yaml                      settings
+people/P0016_<slug>/index.md      person record (+ photos/ or fotos/)
+families/F0010_<slug>.md          couple: partners, marriage, divorce, story
+sources/Q0101_<year>_<title>/     index.md, original/ (unchanged files + SHA256SUMS), excerpts/ or ausschnitt/
+research/  context/               free Markdown pages (rendered; research is internal only)
+output/                           generated
+```
+
+All folder names are configurable:
+
+```yaml
+title: Family archive
+lang: en                 # en | de  (UI texts, report, date format)
+root_person: P0016       # start of the tree
+report_file: FINDINGS.md
+output_internal: internal
+output_public: public
+dirs: {people: people, families: families, sources: sources, research: research,
+       context: context, output: output, archive: archive}
+lint:
+  forbidden_chars: ["–", "—"]
+```
+
+### Person
+
+```yaml
+---
+id: P0003
+name: {given: Friedrich August, call: Fritz, surname: Brömmel, birth_surname: , aka: []}
+sex: m                   # m | f | u
+living: false            # false | true | unknown  (anything but false counts as living)
+private: false
+familysearch: ABCD-123
+parents:                 # every link needs a source, like an event
+  - id: P0007
+    sources: ["Q0102: no. 12"]
+    status: confirmed
+  - id: P0100
+    type: adoptive         # biological (default) | social | adoptive | foster | step
+    sources: [Q0010]
+    status: probable
+    note: Raised her from 1912; a formal adoption is not on record.
+events:
+  - type: birth
+    date: 1891-04-12
+    place: Talheim
+    sources: ["Q0001: no. 17"]
+---
+## Life / ## Hypotheses / ## Open questions / ## Research / ## Notes
+```
+
+Event types: `birth baptism confirmation death burial residence occupation education military religion
+emigration immigration other` (persons), `engagement marriage separation divorce` (families).
+Event fields: `type date place value sources status note preferred private label`.
+
+Dates: `1893-01-01`, `1893-01`, `1893`, `1918~` (about), `..1945` (before), `1945..` (after),
+`1918/1919` (one of), `1930..1932` (between). A range end may be approximate: `2020~..` (after about 2020).
+Folder names only carry exact, about and one-of years; open or bounded ranges give `x`.
+
+Status: `confirmed` (a source states it), `probable` (sources agree, none states it outright), `reported`
+(family tradition, secondary), `hypothesis`, `uncertain`; derived from the sources if missing. The same fields
+apply to parent links; a link without a source is reported as missing evidence.
+Contradicting facts are separate events; one gets `preferred: true`.
+
+Text references: `[P0016]`, `[F0010]`, `[Q0101]`, `[Q0101: p. 4]`; markers `[H]` (hypothesis) and `[?]` (open).
+Private passages: `<!-- private -->` … `<!-- /private -->`.
+
+### Family and source
+
+```yaml
+---
+id: F0010
+partners: [P0003, P0004]
+type: marriage           # marriage | partnership | unknown
+events: [{type: marriage, date: 1919-05-17, place: Talheim, sources: [Q0002]}]
+---
+```
+
+```yaml
+---
+id: Q0101
+title: Marriage record Talheim no. 512/1884
+kind: civil-record       # civil-record church-record directory archive-file military newspaper gravestone
+                         # photo letter message oral manuscript index book website tree
+date: 1884-06-24
+author:                  # optional, exported as GEDCOM AUTH
+repository: State archive
+call_number: Civil register 1884, vol. 3
+citation: "…"
+urls: ["https://…"]
+quality: {source: original, information: primary}
+people: [P0007, P0008]
+rights: {share: true, note: ""}   # share: false = never in the public edition
+private: false
+received: 2026-12-15
+---
+```
+
+## Checks
+
+| Level | Findings |
+|---|---|
+| ❌ Error | unreadable front matter, missing or duplicate ID, unknown references (front matter and text), missing index file, changed or missing sealed originals, unknown event type, invalid date or value |
+| ⚠️ Evidence missing | required event missing (birth; death if `living: false`; marriage for `type: marriage`), any event or parent link without source, required event without date or place |
+| ℹ️ Notice | conflicting required events without `preferred`, outdated folder name, source without file and URL, person without any relation, source lists a person whose events do not cite it, forbidden characters, unsealed originals |
+
+The report is grouped by level, then by person, family and source, with links to the files. It contains no
+timestamp, so it can live under version control.
+
+## Public edition
+
+Everything public is derived from one redacted copy of the archive, so HTML, embedded JSON, GEDCOM and the zip
+follow the same rules:
+
+- persons with `living` other than `false`, and persons with `private: true`, become "Living person" /
+  "Private person" placeholders: relationships stay, names, dates, texts, photos and the record page go;
+- private events, families and sources and `<!-- private -->` blocks are removed;
+- sources with `rights.share: false` are removed with their files; references read "non-public source";
+- research pages and pages with `private: true` are removed;
+- a family is shown if at least one partner is visible; its events only if all partners are;
+- photo sources that show a hidden person lose their files;
+- full names of hidden persons written as plain text are replaced as a safety net, also in source
+  metadata (title, author, repository, call number, citation); exact days of their events written in
+  free text (`1940-07-11`, `11.07.1940`) become `[…]`;
+- files are copied under neutral names (`files/<ID>/…`), so folder names never appear.
+
+A test builds the bundled fictional archive (`testdata/archive`) and searches every output file, including the
+zip contents, for names, birth dates and texts of the living and private test persons.
+
+## Limitations
+
+- Plain-text mentions of a living person by first name or nickname alone are not detected; use `[P…]`
+  references or private blocks.
+- The tree draws one parent pair per person (biological, otherwise the first given); other parents appear on
+  the record page and in the side panel.
+- GEDCOM has no "one of" date; `1918/1919` is exported as `BET 1918 AND 1919`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Contact: mail@ollornog.de

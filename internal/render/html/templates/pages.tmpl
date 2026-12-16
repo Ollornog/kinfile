@@ -1,0 +1,178 @@
+{{define "tree"}}{{template "head" .}}
+<section class="tree-page">
+  <div class="tree-tools">
+    <div class="search">
+      <label for="tree-search" class="sr">{{t "ui.search"}}</label>
+      <input id="tree-search" type="search" placeholder="{{t "ui.search"}}" autocomplete="off">
+      <ul id="tree-results" class="results" hidden></ul>
+    </div>
+    <label>{{t "ui.ancestors"}} <select id="tree-up"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+    <label>{{t "ui.descendants"}} <select id="tree-down"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <span class="zoom">
+      <button type="button" id="zoom-in" title="{{t "ui.zoomin"}}" aria-label="{{t "ui.zoomin"}}">+</button>
+      <button type="button" id="zoom-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
+      <button type="button" id="zoom-reset" title="{{t "ui.reset"}}" aria-label="{{t "ui.reset"}}">⟲</button>
+    </span>
+  </div>
+  <div id="tree" class="tree" tabindex="0" aria-describedby="tree-help">
+    <noscript><p>{{t "ui.noscript"}}</p></noscript>
+  </div>
+  <p id="tree-help" class="muted small">{{t "ui.treehelp"}}</p>
+  <aside id="tree-info" class="tree-info" aria-live="polite"></aside>
+</section>
+<script type="application/json" id="kf-data">{{json .Data}}</script>
+{{template "foot" .}}{{end}}
+
+{{define "people"}}{{template "head" .}}
+<h1>{{t "nav.people"}} <span class="count">({{len .Data}})</span></h1>
+<p><label for="filter" class="sr">{{t "ui.filter"}}</label><input id="filter" class="filter" type="search" placeholder="{{t "ui.filter"}}" data-filter="people-table"></p>
+<div class="table-wrap"><table id="people-table" class="list sortable">
+<thead><tr><th data-sort="text">{{t "ui.id"}}</th><th data-sort="text">{{t "ui.name"}}</th><th data-sort="num">{{t "ui.born"}}</th><th data-sort="text">{{t "ui.place"}}</th><th data-sort="num">{{t "ui.died"}}</th><th data-sort="text">{{t "ui.place"}}</th></tr></thead>
+<tbody>
+{{range .Data}}<tr><td>{{.P.ID}}</td><td data-v="{{.SortName}}"><a href="{{.P.ID}}.html">{{.P.SortName}}</a>{{if .P.Name.BirthSurname}} <span class="muted">({{t "ui.birthname"}} {{.P.Name.BirthSurname}})</span>{{end}}</td><td data-v="{{.BirthKey}}">{{.Birth}}</td><td>{{.BirthPlace}}</td><td data-v="{{.DeathKey}}">{{.Death}}</td><td>{{.DeathPlace}}</td></tr>
+{{end}}
+</tbody></table></div>
+{{template "foot" .}}{{end}}
+
+{{define "person"}}{{template "head" .}}{{$v := .Data}}{{$p := $v.P}}
+<article class="record person">
+<header class="record-head">
+  <h1>{{$p.DisplayName}} {{if $v.Years}}<span class="years">{{$v.Years}}</span>{{end}}</h1>
+  <dl class="facts">
+    <dt>{{t "ui.id"}}</dt><dd>{{$p.ID}}</dd>
+    {{if $p.Name.Call}}<dt>{{t "ui.callname"}}</dt><dd>{{$p.Name.Call}}</dd>{{end}}
+    {{if $p.Name.BirthSurname}}<dt>{{t "ui.birthname"}}</dt><dd>{{$p.Name.BirthSurname}}</dd>{{end}}
+    {{if $p.Name.Aka}}<dt>{{t "ui.aka"}}</dt><dd>{{range $i, $a := $p.Name.Aka}}{{if $i}}, {{end}}{{$a}}{{end}}</dd>{{end}}
+    <dt>{{t "ui.sex"}}</dt><dd>{{sex $p.Sex}}</dd>
+    <dt>{{t "ui.status"}}</dt><dd>{{living $p.Living}}{{if $p.Private}} · 🔒 {{t "ui.privateev"}}{{end}}</dd>
+    {{if $p.FamilySearch}}<dt>{{t "ui.familysearch"}}</dt><dd><a href="https://www.familysearch.org/tree/person/details/{{$p.FamilySearch}}" rel="noopener noreferrer">{{$p.FamilySearch}}</a></dd>{{end}}
+  </dl>
+  <p class="actions noprint"><a class="button" href="index.html#{{$p.ID}}">🌳 {{t "ui.focus"}}</a> <button type="button" class="button" data-print>🖨 {{t "ui.print"}}</button></p>
+</header>
+{{if $v.Findings}}<section><h2>{{t "ui.findings"}}</h2>{{template "findinglist" $v.Findings}}</section>{{end}}
+<section><h2>{{t "ui.events"}}</h2>{{template "events" $v.Events}}</section>
+<section class="relations">
+  <div><h2>{{t "ui.parents"}}</h2>{{template "rels" $v.Parents}}</div>
+  <div><h2>{{t "ui.partners"}}</h2>
+    {{range $v.Families}}<div class="fam"><p><a href="{{.Family.ID}}.html">{{ftype .Family.Type}}</a> {{t "ui.partner"}}: {{.Partner}}{{if .Marriage}} · ⚭ {{.Marriage}}{{end}}</p>
+    {{if .Children}}<p class="muted small">{{t "ui.children"}}:</p>{{template "rels" .Children}}{{end}}</div>
+    {{else}}<p class="muted">{{t "ui.none"}}</p>{{end}}
+  </div>
+  <div><h2>{{t "ui.children"}}</h2>{{template "rels" $v.Children}}</div>
+  <div><h2>{{t "ui.siblings"}}</h2>{{template "rels" $v.Siblings}}</div>
+</section>
+{{if $v.Body}}<section class="text">{{$v.Body}}</section>{{end}}
+{{if $v.Photos}}<section><h2>{{t "ui.gallery"}}</h2>{{template "gallery" $v.Photos}}</section>{{end}}
+<section><h2>{{t "ui.citing"}}</h2>{{if $v.Citing}}<ul>{{range $v.Citing}}<li>{{.}}</li>{{end}}</ul>{{else}}<p class="muted">{{t "ui.none"}}</p>{{end}}</section>
+</article>
+{{template "foot" .}}{{end}}
+
+{{define "families"}}{{template "head" .}}
+<h1>{{t "nav.families"}} <span class="count">({{len .Data}})</span></h1>
+<div class="table-wrap"><table class="list">
+<thead><tr><th>{{t "ui.id"}}</th><th>{{t "ui.partners"}}</th><th>{{t "ui.type"}}</th><th>{{t "ev.marriage"}}</th></tr></thead>
+<tbody>{{range .Data}}<tr><td>{{.F.ID}}</td><td><a href="{{.F.ID}}.html">{{.Name}}</a></td><td>{{ftype .F.Type}}</td><td>{{.Marriage}}</td></tr>{{end}}</tbody>
+</table></div>
+{{template "foot" .}}{{end}}
+
+{{define "family"}}{{template "head" .}}{{$v := .Data}}
+<article class="record family">
+<header class="record-head"><h1>{{fname $v.F}}</h1>
+<dl class="facts"><dt>{{t "ui.id"}}</dt><dd>{{$v.F.ID}}</dd><dt>{{t "ui.type"}}</dt><dd>{{ftype $v.F.Type}}{{if $v.F.Private}} · 🔒 {{t "ui.privateev"}}{{end}}</dd></dl>
+<p class="actions noprint"><button type="button" class="button" data-print>🖨 {{t "ui.print"}}</button></p></header>
+{{if $v.Findings}}<section><h2>{{t "ui.findings"}}</h2>{{template "findinglist" $v.Findings}}</section>{{end}}
+<section class="relations">
+<div><h2>{{t "ui.partners"}}</h2><ul class="rels">{{range $v.Partners}}<li>{{.}}</li>{{end}}</ul></div>
+<div><h2>{{t "ui.children"}}</h2>{{template "rels" $v.Children}}</div>
+</section>
+<section><h2>{{t "ui.events"}}</h2>{{template "events" $v.Events}}</section>
+{{if $v.Body}}<section class="text"><h2>{{t "ui.record"}}</h2>{{$v.Body}}</section>{{end}}
+</article>
+{{template "foot" .}}{{end}}
+
+{{define "sources"}}{{template "head" .}}
+<h1>{{t "nav.sources"}}</h1>
+<p><label for="filter" class="sr">{{t "ui.filter"}}</label><input id="filter" class="filter" type="search" placeholder="{{t "ui.filter"}}" data-filter="sources-list"></p>
+<div id="sources-list">
+{{range .Data}}<section class="kind"><h2>{{kindname .Kind}} <span class="count">({{len .Sources}})</span></h2>
+<div class="table-wrap"><table class="list"><thead><tr><th>{{t "ui.id"}}</th><th>{{t "ui.title"}}</th><th>{{t "ui.docdate"}}</th><th>{{t "ui.files"}}</th>{{if not public}}<th>{{t "ui.rights"}}</th>{{end}}</tr></thead><tbody>
+{{range .Sources}}<tr><td>{{.ID}}</td><td><a href="{{.ID}}.html">{{.Title}}</a></td><td>{{date .Date}}</td><td>{{len .Files}}</td>{{if not public}}<td>{{if .Rights.Shareable}}✅{{else}}🔒 {{t "ui.share.no"}}{{end}}</td>{{end}}</tr>
+{{end}}</tbody></table></div></section>
+{{end}}</div>
+{{template "foot" .}}{{end}}
+
+{{define "source"}}{{template "head" .}}{{$v := .Data}}{{$s := $v.S}}
+<article class="record source">
+<header class="record-head"><h1>{{$s.Title}}</h1>
+<dl class="facts">
+<dt>{{t "ui.id"}}</dt><dd>{{$s.ID}}</dd>
+<dt>{{t "ui.kind"}}</dt><dd>{{kindname $s.Kind}}</dd>
+{{if $s.Date}}<dt>{{t "ui.docdate"}}</dt><dd>{{date $s.Date}}</dd>{{end}}
+{{if $s.Author}}<dt>{{t "ui.author"}}</dt><dd>{{$s.Author}}</dd>{{end}}
+{{if $s.Repository}}<dt>{{t "ui.repository"}}</dt><dd>{{$s.Repository}}</dd>{{end}}
+{{if $s.CallNumber}}<dt>{{t "ui.callnumber"}}</dt><dd>{{$s.CallNumber}}</dd>{{end}}
+{{if $s.Citation}}<dt>{{t "ui.citation"}}</dt><dd><q>{{$s.Citation}}</q></dd>{{end}}
+{{if $s.URLs}}<dt>{{t "ui.links"}}</dt><dd>{{range $s.URLs}}<a href="{{.}}" rel="noopener noreferrer">{{.}}</a><br>{{end}}</dd>{{end}}
+{{if or $s.Quality.Source $s.Quality.Information}}<dt>{{t "ui.quality"}}</dt><dd>{{$s.Quality.Source}}{{if $s.Quality.Information}} / {{$s.Quality.Information}}{{end}}</dd>{{end}}
+{{if $s.Received}}<dt>{{t "ui.received"}}</dt><dd>{{date $s.Received}}</dd>{{end}}
+<dt>{{t "ui.rights"}}</dt><dd>{{if $s.Rights.Shareable}}{{t "ui.share.yes"}}{{else}}{{t "ui.share.no"}}{{end}}{{if $s.Rights.Note}}<br>{{$s.Rights.Note}}{{end}}{{if $s.Private}}<br>🔒 {{t "ui.privateev"}}{{end}}</dd>
+</dl>
+<p class="actions noprint"><button type="button" class="button" data-print>🖨 {{t "ui.print"}}</button></p></header>
+{{if $v.Findings}}<section><h2>{{t "ui.findings"}}</h2>{{template "findinglist" $v.Findings}}</section>{{end}}
+{{if or $v.Originals $v.Derived}}<section><h2>{{t "ui.files"}}</h2>
+{{if $v.Originals}}<h3>{{t "ui.originals"}}</h3>{{template "gallery" $v.Originals}}{{end}}
+{{if $v.Derived}}<h3>{{t "ui.derived"}}</h3>{{template "gallery" $v.Derived}}{{end}}</section>{{end}}
+<section><h2>{{t "ui.mentioned"}}</h2>{{if $v.People}}<ul class="rels">{{range $v.People}}<li>{{.}}</li>{{end}}</ul>{{else}}<p class="muted">{{t "ui.none"}}</p>{{end}}</section>
+<section><h2>{{t "ui.citedby"}}</h2>{{if $v.CitedBy}}<div class="table-wrap"><table class="list"><thead><tr><th>{{t "ui.name"}}</th><th>{{t "ui.event"}}</th><th>{{t "ui.date"}}</th><th>{{t "ui.citation"}}</th></tr></thead><tbody>
+{{range $v.CitedBy}}<tr><td>{{.Who}}</td><td>{{.Event}}</td><td>{{.Date}}</td><td>{{.Page}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="muted">{{t "ui.notcited"}}</p>{{end}}</section>
+{{if $v.Body}}<section class="text">{{$v.Body}}</section>{{end}}
+</article>
+{{template "foot" .}}{{end}}
+
+{{define "tlrows"}}<div class="table-wrap"><table class="list"><thead><tr><th>{{t "ui.date"}}</th><th>{{t "ui.event"}}</th><th>{{t "ui.name"}}</th><th>{{t "ui.place"}}</th><th>{{t "ui.value"}}</th><th>{{t "ui.status"}}</th></tr></thead><tbody>
+{{range .}}<tr><td>{{if .Date}}{{.Date}}{{else}}<span class="muted">{{t "ui.undated"}}</span>{{end}}</td><td>{{.Event}}</td><td>{{.Who}}</td><td>{{.Place}}</td><td>{{.Value}}</td><td>{{.Stat}}</td></tr>
+{{end}}</tbody></table></div>{{end}}
+
+{{define "timeline"}}{{template "head" .}}
+<h1>{{t "nav.timeline"}} <span class="count">({{len .Data.Rows}})</span></h1>
+<p><label for="filter" class="sr">{{t "ui.filter"}}</label><input id="filter" class="filter" type="search" placeholder="{{t "ui.filter"}}" data-filter="timeline-list"></p>
+<div id="timeline-list">{{template "tlrows" .Data.Rows}}</div>
+{{if .Data.Undated}}<p class="muted">{{t "ui.undated"}}: {{.Data.Undated}}</p>{{end}}
+{{template "foot" .}}{{end}}
+
+{{define "places"}}{{template "head" .}}
+<h1>{{t "nav.places"}} <span class="count">({{len .Data}})</span></h1>
+<p><label for="filter" class="sr">{{t "ui.filter"}}</label><input id="filter" class="filter" type="search" placeholder="{{t "ui.filter"}}" data-filter="places-list"></p>
+<ul class="place-index">{{range .Data}}<li><a href="#{{.Anchor}}">{{.Name}}</a> <span class="count">({{len .Rows}})</span></li>{{end}}</ul>
+<div id="places-list">{{range .Data}}<section id="{{.Anchor}}" class="place"><h2>{{.Name}}</h2>{{template "tlrows" .Rows}}</section>{{end}}</div>
+{{template "foot" .}}{{end}}
+
+{{define "questions"}}{{template "head" .}}
+<h1>{{t "nav.questions"}}</h1>
+{{range .Data}}<section class="question"><h2>{{.Who}}</h2>
+{{if .Hypotheses}}<h3><mark class="m-h">[H]</mark> {{t "ui.hypotheses"}}</h3><div class="text">{{.Hypotheses}}</div>{{end}}
+{{if .Questions}}<h3><mark class="m-q">[?]</mark> {{t "ui.questions"}}</h3><div class="text">{{.Questions}}</div>{{end}}
+</section>{{else}}<p class="muted">{{t "ui.none"}}</p>{{end}}
+{{template "foot" .}}{{end}}
+
+{{define "findings"}}{{template "head" .}}
+<h1>{{t "nav.findings"}}</h1>
+<p class="summary">{{range $i, $g := .Data}}{{if $i}} · {{end}}{{$g.Label}}: {{len $g.Findings}}{{end}}</p>
+<p><label for="filter" class="sr">{{t "ui.filter"}}</label><input id="filter" class="filter" type="search" placeholder="{{t "ui.filter"}}" data-filter="findings-list"></p>
+<div id="findings-list">
+{{range .Data}}{{if .Findings}}<section><h2>{{.Label}} <span class="count">({{len .Findings}})</span></h2>
+<div class="table-wrap"><table class="list"><thead><tr><th>{{t "ui.status"}}</th><th>{{t "ui.record"}}</th><th>{{t "ui.note"}}</th></tr></thead><tbody>
+{{range .Findings}}<tr class="sev-{{sevclass .}}"><td>{{sev .}}</td><td>{{reclink .}}</td><td>{{.Message}}</td></tr>{{end}}
+</tbody></table></div></section>{{end}}{{end}}
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "pages"}}{{template "head" .}}
+<h1>{{t "nav.pages"}}</h1>
+{{range .Data}}{{if .Entries}}<section><h2>{{.Label}}</h2><ul>{{range .Entries}}<li><a href="{{.URL}}">{{.Title}}</a>{{if not public}} <span class="muted small">{{.Path}}</span>{{end}}</li>{{end}}</ul></section>{{end}}{{end}}
+{{template "foot" .}}{{end}}
+
+{{define "page"}}{{template "head" .}}
+<article class="record page"><p class="muted small"><a href="pages.html">{{t "nav.pages"}}</a>{{if .Data.P.Private}} · 🔒 {{t "ui.privateev"}}{{end}}</p>
+<div class="text">{{.Data.Body}}</div></article>
+{{template "foot" .}}{{end}}
