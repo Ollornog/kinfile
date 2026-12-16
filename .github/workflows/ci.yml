@@ -36,6 +36,7 @@ jobs:
           set -e
           go version
           python3 --version
+          google-chrome --version   # the browser test of the site script needs it; absent means red, not skipped
       - name: check.sh
         run: scripts/check.sh
       # A test that fails on the second run is broken. Proven here, not claimed.

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Browser test for the site script (`tests/test_browser.py`, part of `scripts/check.sh` and the CI): builds the
+  test archive, opens the internal and public edition headless from `file://` and checks the clickable tree, the
+  search, the lightbox, the console, that no request leaves `file://`, and that living people stay placeholders.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added
