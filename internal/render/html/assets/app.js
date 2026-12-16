@@ -125,9 +125,20 @@
   var up = 3, down = 2, MAXG = 40;
   // Per person, set by its round buttons: shown parents (openUp) and children (openDown). Without an entry the
   // generation settings decide.
-  var openUp = {}, openDown = {};
+  var openUp = {}, openDown = {}, openSib = {}, sibAll = false;
   function upOpen(id, g) { return g < MAXG && (id in openUp ? openUp[id] : g < up); }
   function downOpen(id, d) { return d < MAXG && (id in openDown ? openDown[id] : d < down); }
+  function sibOpen(id) { return id in openSib ? openSib[id] : sibAll; }
+  // Brothers and sisters, half siblings included, oldest first.
+  function born(id) { var m = /\d{4}/.exec(P[id].y || ""); return m ? +m[0] : 9999; }
+  function siblingsOf(id) {
+    var seen = {}, out = [];
+    seen[id] = 1;
+    (P[id].p || []).forEach(function (pr) {
+      (kids[pr[0]] || []).forEach(function (c) { if (!seen[c.id] && P[c.id]) { seen[c.id] = 1; out.push(c.id); } });
+    });
+    return out.sort(function (a, b) { return born(a) - born(b) || (a < b ? -1 : 1); });
+  }
   var focus = (location.hash || "").slice(1);
   if (!P[focus]) focus = P[D.root] ? D.root : ids[0];
 
@@ -175,13 +186,14 @@
     }
     // Round button on the top (parents) or bottom (children) edge of a box.
     function toggle(id, dir, x, y, open) {
-      var label = T[(open ? "hide" : "show") + (dir === "up" ? "parents" : "children")];
+      var label = T[(open ? "hide" : "show") + (dir === "up" ? "parents" : dir === "down" ? "children" : "siblings")];
       var g = el("g", { "class": "tog" + (open ? " open" : ""), transform: "translate(" + x + "," + y + ")",
         tabindex: "0", role: "button", "aria-label": label, "aria-expanded": open ? "true" : "false",
         "data-id": id, "data-dir": dir });
       g.appendChild(el("title", {}, label));
       g.appendChild(el("circle", { r: 10 }));
-      g.appendChild(el("path", { d: open ? "M-5,0H5" : "M-5,0H5M0,-5V5" }));
+      var arrow = (dir === "left") === open ? "M-2,-5L3,0L-2,5" : "M2,-5L-3,0L2,5";
+      g.appendChild(el("path", { d: dir === "up" || dir === "down" ? (open ? "M-5,0H5" : "M-5,0H5M0,-5V5") : arrow }));
       togs.appendChild(g);
     }
     function link(d, cls) { links.appendChild(el("path", { d: d, "class": "link " + (cls || "") })); }
@@ -193,34 +205,55 @@
     // Ancestors: each person gets as much width as its own ancestors need (at least one box), so
     // missing ancestors leave no empty slots. The father's line goes left, the mother's right.
     function known(id) { return parentsOf(id).filter(function (pr) { return P[pr[0]]; }); }
-    var ancCache = {};
-    function ancWidth(id, g) {
-      var key = id + "/" + g;
-      if (ancCache[key] != null) return ancCache[key];
-      var w = 0;
-      if (upOpen(id, g)) known(id).forEach(function (pr) { w += ancWidth(pr[0], g + 1); });
-      return (ancCache[key] = Math.max(1, w));
+    // Lay out bottom-up: a person stands centred between its own parents, a person without shown parents
+    // takes one box of width. Each block reaches from left to t.r, so neighbouring lines never overlap. Siblings
+    // stand on the outer side: the father's line to the left, the mother's to the right.
+    function shiftTree(t, dx) {
+      t.x += dx;
+      t.sibs.forEach(function (b) { b.x += dx; });
+      t.kids.forEach(function (c) { shiftTree(c, dx); });
     }
-    // Lay out bottom-up: a person stands centred between its own parents, a person without shown
-    // parents takes one box of width.
-    function lay(id, g, left) {
-      var t = { id: id, kids: [] }, start = left;
-      if (upOpen(id, g)) known(id).forEach(function (pr) {
-        var c = lay(pr[0], g + 1, left);
-        c.t = pr[1];
-        t.kids.push(c);
-        left += ancWidth(pr[0], g + 1) * UNIT;
-      });
-      t.x = t.kids.length ? (t.kids[0].x + t.kids[t.kids.length - 1].x) / 2 : start + UNIT / 2;
+    function lay(id, g, left, side) {
+      var t = { id: id, kids: [], sibs: [], side: side }, cur = left;
+      if (upOpen(id, g)) {
+        var ps = known(id);
+        ps.forEach(function (pr, k) {
+          var sd = ps.length === 2 ? (k === 0 ? -1 : 1) : (P[pr[0]].s === "f" ? 1 : -1);
+          var c = lay(pr[0], g + 1, cur, sd);
+          c.t = pr[1];
+          t.kids.push(c);
+          cur = c.r;
+        });
+      }
+      t.x = t.kids.length ? (t.kids[0].x + t.kids[t.kids.length - 1].x) / 2 : left + UNIT / 2;
+      var r = t.kids.length ? cur : left + UNIT;
+      t.sib = g > 0 ? siblingsOf(id) : [];
+      if (t.sib.length && sibOpen(id)) {
+        var n = t.sib.length;
+        if (side < 0) {
+          var room = t.x - UNIT / 2 - n * UNIT;
+          if (room < left) { shiftTree(t, left - room); r += left - room; }
+          t.sib.forEach(function (b, i) { t.sibs.push({ id: b, x: t.x - (n - i) * UNIT }); });
+        } else {
+          t.sib.forEach(function (b, i) { t.sibs.push({ id: b, x: t.x + (i + 1) * UNIT }); });
+          r = Math.max(r, t.x + UNIT / 2 + n * UNIT);
+        }
+      }
+      t.r = r;
       return t;
     }
-    var tree = lay(focus, 0, 0), shift = tree.x;
+    var tree = lay(focus, 0, 0, -1), shift = tree.x;
     (function draw(t, g) {
-      var y = -g * (H + GY);
-      if (known(t.id).length && g < MAXG) toggle(t.id, "up", t.x - shift, y - H / 2, t.kids.length > 0);
+      var y = -g * (H + GY), top = y - H / 2, bar = top - GY / 2;
+      if (known(t.id).length && g < MAXG) toggle(t.id, "up", t.x - shift, top, t.kids.length > 0);
+      if (t.sib && t.sib.length) toggle(t.id, t.side < 0 ? "left" : "right", t.x - shift + t.side * W / 2, y, t.sibs.length > 0);
+      t.sibs.forEach(function (b) {
+        link("M" + (b.x - shift) + "," + top + "V" + bar + "H" + (t.x - shift) + "V" + top, "sib");
+        node(b.id, b.x - shift, y);
+      });
       t.kids.forEach(function (c) {
         var px = c.x - shift, py = -(g + 1) * (H + GY);
-        elbow(t.x - shift, y - H / 2, px, py + H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
+        elbow(t.x - shift, top, px, py + H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
         node(c.id, px, py);
         draw(c, g + 1);
       });
@@ -241,6 +274,18 @@
       node(q.id, x, 0);
       anchors.push({ partner: q.id, x: ax });
     });
+
+    // Siblings of the focus person: to the left, beyond a partner standing there.
+    var fsib = siblingsOf(focus);
+    if (fsib.length) {
+      var edge = Math.min.apply(null, [0].concat(ps.map(function (q, k) { return k % 2 ? -(Math.floor(k / 2) + 1) * (UNIT + 40) : 0; })));
+      toggle(focus, "left", edge - W / 2, 0, sibOpen(focus));
+      if (sibOpen(focus)) fsib.forEach(function (b, i) {
+        var bx = edge - (fsib.length - i) * UNIT - 20, top = -H / 2;
+        link("M" + bx + "," + top + "V" + (top - GY / 2) + "H0V" + top, "sib");
+        node(b, bx, 0);
+      });
+    }
 
     // Descendants: children grouped by the other parent.
     var widthCache = {};
@@ -371,7 +416,7 @@
     var id = t.getAttribute("data-id"), dir = t.getAttribute("data-dir"), open = t.getAttribute("aria-expanded") === "true";
     var sel = 'g.tog[data-id="' + id + '"][data-dir="' + dir + '"]';
     var before = t.getBoundingClientRect();
-    (dir === "up" ? openUp : openDown)[id] = !open;
+    (dir === "up" ? openUp : dir === "down" ? openDown : openSib)[id] = !open;
     render(true);
     var now = view.querySelector(sel);
     if (!now) return;
@@ -460,8 +505,9 @@
   btn("zoom-out", function () { zoomAt(1 / 1.2, host.clientWidth / 2, host.clientHeight / 2); });
   btn("zoom-reset", function () { if (bbox) fit.apply(null, bbox); });
   var upSel = document.getElementById("tree-up"), downSel = document.getElementById("tree-down");
-  function depth(u, d) {
-    openUp = {}; openDown = {};
+  function depth(u, d, sib) {
+    openUp = {}; openDown = {}; openSib = {};
+    if (sib != null) sibAll = sib;
     up = u; down = d;
     if (upSel) upSel.value = String(u);
     if (downSel) downSel.value = String(d);
@@ -469,8 +515,8 @@
   }
   if (upSel) { up = +upSel.value; upSel.addEventListener("change", function () { depth(+upSel.value, down); }); }
   if (downSel) { down = +downSel.value; downSel.addEventListener("change", function () { depth(up, +downSel.value); }); }
-  btn("tree-expand", function () { depth(99, 99); });
-  btn("tree-collapse", function () { depth(0, 0); });
+  btn("tree-expand", function () { depth(99, 99, true); });
+  btn("tree-collapse", function () { depth(0, 0, false); });
   window.addEventListener("hashchange", function () {
     var id = location.hash.slice(1);
     if (P[id] && id !== focus) setFocus(id);

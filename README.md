@@ -9,7 +9,7 @@ a checked, browsable, shareable family tree.
 - One **record** per person, family and source; sources live once and are cited by ID.
 - `kinfile check` finds broken data, missing evidence and contradictions and writes a findings report.
 - `kinfile build` renders a static website that works offline (double-click `index.html`), with an
-  interactive tree (every branch opens and closes on its own, or all at once), person pages, sources with image viewer, timeline, places and open questions.
+  interactive tree (parents, children and siblings of every person open and close on their own, or all at once), person pages, sources with image viewer, timeline, places and open questions.
 - `kinfile build --public` writes a **redacted** edition plus zip: living and private persons become
   placeholders, private passages, private events and locked sources are removed.
 - `kinfile gedcom` exports GEDCOM 5.5.1 for other genealogy programs.

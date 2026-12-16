@@ -131,6 +131,7 @@ async def internal_tree_layout(b, base: str, urls: list) -> None:
         await page.open(base + "/index.html#P0005", ready="document.querySelectorAll('#tree g.node').length >= 3")
         ids = "[...document.querySelectorAll('#tree g.node')].map(g => g.getAttribute('data-id'))"
         tog = "#tree g.tog[data-id='{}'][data-dir='{}']"
+        r.check("siblings start closed", "P0009" not in await page.js(ids), str(await page.js(ids)))
         r.check("P0003 has an open parents button", await page.js(
             f"document.querySelector(\"{tog.format('P0003', 'up')}\").getAttribute('aria-expanded')") == "true")
         await click(page, tog.format("P0003", "up"))
@@ -150,6 +151,25 @@ async def internal_tree_layout(b, base: str, urls: list) -> None:
         await page.js("document.getElementById('tree-expand').click()")
         r.check("expand shows every ancestor and descendant",
                 {"P0001", "P0002", "P0003", "P0004", "P0007", "P0008"} <= set(await page.js(ids)), str(await page.js(ids)))
+        # Siblings: P0009 is a daughter of P0001 and P0002 like P0003, P0005's father; the father's line puts
+        # them to the left.
+        await page.js("document.getElementById('tree-collapse').click()")
+        await page.js("document.getElementById('tree-up').value = '3'; document.getElementById('tree-up').dispatchEvent(new Event('change'))")
+        await click(page, tog.format("P0003", "left"))
+        await page.until(f"{ids}.includes('P0009')", "the siblings button does not show the siblings")
+        pos = await page.js(NODES)
+        r.check("a sibling stands in the same row, on the outer side",
+                pos["P0009"][1] == pos["P0003"][1] and pos["P0009"][0] < pos["P0003"][0], str(pos))
+        rows = {}
+        for i, (x, y) in pos.items():
+            rows.setdefault(round(y), []).append(x)
+        width = await page.js("+document.querySelector('#tree g.node rect').getAttribute('width')")
+        r.check("siblings overlap no other box", not [y for y, xs in rows.items()
+                                                       for a, c in zip(sorted(xs), sorted(xs)[1:]) if c - a < width], str(rows))
+        await click(page, tog.format("P0003", "left"))
+        await page.until(f"!{ids}.includes('P0009')", "the siblings button does not hide the siblings")
+        await page.js("document.getElementById('tree-expand').click()")
+        r.check("expand also shows the siblings", "P0009" in await page.js(ids))
         await page.js(f"document.querySelector(\"{tog.format('P0003', 'up')}\").focus()")
         await page.key("Enter")
         await page.until(f"!{ids}.includes('P0001')", "Enter on a round button does nothing")
