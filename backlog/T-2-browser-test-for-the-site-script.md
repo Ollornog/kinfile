@@ -2,7 +2,7 @@
 id: T-2
 type: Task
 title: Browser test for the JavaScript of the generated site
-status: offen
+status: erledigt
 milestone: M-2
 points: 5
 created: 2026-12-16
