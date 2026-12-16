@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
 - Public edition: single first names, call names and one-word aliases of hidden persons are replaced in
   free text. A name shared with a visible person is kept and reported by `kinfile check`
   (`first_name_public`) unless the text plainly means the visible namesake.
+- Browser test for the site script (`tests/test_browser.py`, part of `scripts/check.sh` and the CI): builds the
+  test archive, opens the internal and public edition headless from `file://` and checks the clickable tree, the
+  search, the lightbox, the console, that no request leaves `file://`, and that living people stay placeholders.
 
 ## [0.1.0] - 2026-12-16
 

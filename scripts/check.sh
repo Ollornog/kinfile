@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The gate before every push and merge: repository hygiene, then the Go part (gofmt, tidy, vet, staticcheck,
-# govulncheck, tests with the race detector).
+# govulncheck, tests with the race detector), then the browser test of the site script (headless Chrome).
 #
 #   scripts/check.sh            everything
 #   scripts/check.sh --fast     without govulncheck and the race detector (short loop while building)
@@ -35,6 +35,9 @@ if [[ $FAST -eq 1 ]]; then
 else
     scripts/_go_check.sh
 fi
+
+step "Site script in the browser (headless Chrome; a missing Chrome is a failure, not a skip)"
+"$PY" tests/test_browser.py || fail "browser test"
 
 step "Residue check"
 rc=0
