@@ -24,6 +24,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Persons are named and sorted by their birth surname where one is given (genealogical custom): tree,
+  lists, page titles and findings show "Gertrud Zinnober", the married name follows as "married Brömmel"
+  in lists and as "Married name" on the person page. The tree details list birth name, married name,
+  call name and aliases.
+
 - Tree view: ancestors take only the width they need instead of fixed binary slots, so missing ancestors
   leave no empty space, and every person stands centred between its parents. Names wrap onto two lines
   instead of being cut, boxes are larger, and a tree too wide for the screen fills the height at a readable

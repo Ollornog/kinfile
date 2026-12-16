@@ -173,7 +173,7 @@
       var cls = "node " + (p.s || "u") + (p.h ? " hidden" : "") + (id === focus ? " focus" : "");
       var g = el("g", { "class": cls, transform: "translate(" + (x - W / 2) + "," + (y - H / 2) + ")", tabindex: "0", role: "button", "data-id": id });
       var sym = p.h ? "" : (p.s === "m" ? "♂ " : p.s === "f" ? "♀ " : "");
-      g.appendChild(el("title", {}, p.n + (p.y ? " (" + p.y + ")" : "")));
+      g.appendChild(el("title", {}, p.n + (p.y ? " (" + p.y + ")" : "") + (p.a ? "\n" + p.a.join("\n") : "")));
       g.appendChild(el("rect", { width: W, height: H, rx: 7 }));
       // Full name on up to two lines; only a third line's worth is cut.
       var lines = wrap(sym + p.n, 27);
@@ -383,6 +383,12 @@
     var p = P[focus];
     var head = h("h2", {}, p.n + (p.y ? " (" + p.y + ")" : ""));
     box.appendChild(head);
+    if (p.a) {
+      var nm = h("div", { "class": "names" });
+      nm.appendChild(h("strong", {}, T.names + ": "));
+      nm.appendChild(document.createTextNode(p.a.join(" · ")));
+      box.appendChild(nm);
+    }
     if (p.u) {
       var a = h("a", { href: p.u, "class": "button" }, "📄 " + T.openfile);
       box.appendChild(h("p")).appendChild(a);

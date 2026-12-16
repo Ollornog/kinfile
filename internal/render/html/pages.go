@@ -23,6 +23,7 @@ type treePerson struct {
 	Parents [][]string `json:"p,omitempty"`
 	URL     string     `json:"u,omitempty"`
 	Search  string     `json:"q,omitempty"`
+	Names   []string   `json:"a,omitempty"`
 }
 
 type treeFamily struct {
@@ -47,6 +48,7 @@ func (s *site) index() error {
 			tp.Name, tp.Hidden, tp.Sex = s.t("ui."+p.Redacted), true, ""
 		} else {
 			tp.Name, tp.Years, tp.URL = p.DisplayName(), s.lifeYears(p), p.ID+".html"
+			tp.Names = s.otherNames(p)
 			tp.Search = strings.Join(append([]string{p.Name.Given, p.Name.Call, p.Name.Surname, p.Name.BirthSurname,
 				slug.Text(p.Name.Given + " " + p.Name.Surname + " " + p.Name.BirthSurname)}, p.Name.Aka...), " ")
 		}
@@ -71,10 +73,29 @@ func (s *site) index() error {
 	}
 	for _, k := range []string{"ui.openfile", "ui.living", "ui.private", "ui.parents", "ui.children", "ui.partners",
 		"ui.siblings", "ui.none", "ui.focus", "ui.unknownp", "ui.showparents", "ui.hideparents", "ui.showchildren",
-		"ui.hidechildren", "ui.showsiblings", "ui.hidesiblings"} {
+		"ui.hidechildren", "ui.showsiblings", "ui.hidesiblings",
+		"ui.names", "ui.callname", "ui.birthname", "ui.marriedname", "ui.aka"} {
 		td.Text[strings.TrimPrefix(k, "ui.")] = s.t(k)
 	}
 	return s.render("index.html", "tree", pageData{Title: s.t("nav.tree"), Nav: "tree", Data: td, Script: true})
+}
+
+// otherNames lists, for the tree details, the names a person is known by besides the shown one: full name
+// with the married name, call name, birth name and aliases, each with its label.
+func (s *site) otherNames(p *model.Person) []string {
+	var out []string
+	add := func(label, v string) {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, label+": "+v)
+		}
+	}
+	add(s.t("ui.birthname"), p.Name.BirthSurname)
+	add(s.t("ui.marriedname"), p.MarriedName())
+	add(s.t("ui.callname"), p.Name.Call)
+	if len(p.Name.Aka) > 0 {
+		add(s.t("ui.aka"), strings.Join(p.Name.Aka, ", "))
+	}
+	return out
 }
 
 // ---- people ----
