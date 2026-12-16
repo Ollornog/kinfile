@@ -34,7 +34,7 @@ func archive() *model.Archive {
 			{ID: "P0010", Name: model.Name{Given: "Ute", Surname: "Alt"}, Living: "false",
 				Body: "Ute and Lena [P0006] met. Then Lena came alone."},
 			{ID: "P0011", Name: model.Name{Given: "Eva", Surname: "Alt"}, Living: "false", Names: map[string]string{"Lena": "P0004"},
-				Body: "Eva and Lena travelled; Lenas car broke."},
+				Body: "Eva and Lena travelled; Lenas car broke. Lena [P0006] stayed."},
 			{ID: "P0012", Name: model.Name{Given: "Kai", Surname: "Alt"}, Living: "false", Names: map[string]string{"Lena": "P0006"},
 				Body: "Kai and Lena married."},
 			{ID: "P0005", Name: model.Name{Given: "Otto", Surname: "Muster"}, Living: "false",
@@ -213,7 +213,7 @@ func TestNamesNextToReferenceAndNamesMap(t *testing.T) {
 	if b := pub.Person("P0009").Body; b != "Ida wrote to [P0004]. Later Lena [P0006] answered." {
 		t.Errorf("name before the hidden person's reference: %q", b)
 	}
-	if b := pub.Person("P0011").Body; b != "Eva and [P0004] travelled; [P0004] car broke." {
+	if b := pub.Person("P0011").Body; b != "Eva and [P0004] travelled; [P0004] car broke. Lena [P0006] stayed." {
 		t.Errorf("names map to a hidden person: %q", b)
 	}
 	if b := pub.Person("P0012").Body; b != "Kai and Lena married." {

@@ -180,11 +180,29 @@ func mapScrubber(names map[string]string, hidden map[string]string) func(string)
 	return func(s string) string {
 		for i, re := range res {
 			for k := 0; k < 2; k++ {
-				s = re.ReplaceAllString(s, repls[i])
+				s = replaceUnreferenced(re, s, repls[i])
 			}
 		}
 		return s
 	}
+}
+
+// replaceUnreferenced replaces the matches of re, except those followed by a person reference:
+// in "Helga [P0048]" the reference already says whom the name means.
+func replaceUnreferenced(re *regexp.Regexp, s, repl string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+		// m[4] is the start of the trailing boundary group: the name (with any genitive s) ends there.
+		if refAfter.MatchString(s[m[4]:]) {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		b.Write(re.ExpandString(nil, repl, s, m))
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // Mention is a word in the public edition that names a hidden person but was kept, because a
