@@ -1,5 +1,7 @@
 /* kinfile map page: places of the events on a bundled base map (mapbase.js). No tiles, no requests, works from
-   file://. Pan: drag or arrow keys; zoom: wheel, pinch, + and - buttons. */
+   file://. Pan: drag or arrow keys; zoom: wheel, pinch, + and - buttons. Time animation: markers appear as the
+   year runs from the earliest to the latest event. Paths: one arrow per move of a person (consecutive dated
+   events at different places). */
 (function () {
   "use strict";
   var dataEl = document.getElementById("kf-map"), host = document.getElementById("map");
@@ -69,8 +71,10 @@
   [["land", true, "land"], ["lakes", true, "lake"], ["regions", false, "region"], ["countries", false, "country"]].forEach(function (s) {
     if (BASE[s[0]] && BASE[s[0]].length) world.appendChild(el("path", { "class": s[2], d: pathOf(BASE[s[0]], s[1]) }));
   });
+  var wayLayer = el("g", { "class": "ways" });
   var layer = el("g", { "class": "markers" });
   svg.appendChild(world);
+  svg.appendChild(wayLayer);
   svg.appendChild(layer);
   host.appendChild(svg);
 
@@ -78,19 +82,37 @@
   var view = { k: 1, x: 0, y: 0 };
   var MINK = 2, MAXK = 4000;
   var active = {}, from = null, to = null, selected = null;
+  var cur = null, bnd = [0, 0], playing = false, timer = null; // cur: the year of the animation, null = off
+  var waysOn = false, who = null, ways = [];
+  var slider = document.getElementById("map-slider");
   D.kinds.forEach(function (k) { active[k.id] = true; });
 
   var markers = D.places.map(function (pl) {
     var g = el("g", { "class": "mk", tabindex: "0", role: "button" });
+    var ring = el("circle", { "class": "ring", r: 0 });
     var shape = el("path"), label = el("text", { "class": "n", "text-anchor": "middle", dy: "0.35em" });
+    shape.addEventListener("animationend", function () { g.classList.remove("pop"); });
+    g.appendChild(ring);
     g.appendChild(shape);
     g.appendChild(label);
     layer.appendChild(g);
-    var m = { pl: pl, g: g, shape: shape, label: label, wx: mx(pl.lon), wy: my(pl.lat), shown: [] };
+    var m = { pl: pl, g: g, ring: ring, shape: shape, label: label, wx: mx(pl.lon), wy: my(pl.lat), base: [], shown: [], seen: 0 };
     g.addEventListener("click", function () { if (!moved) select(m); });
     g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(m); } });
     return m;
   });
+
+  // Events by person, for the paths (only events with a year can be part of a path).
+  var pname = {}, byPerson = {};
+  (D.people || []).forEach(function (p) { pname[p.id] = p.n; byPerson[p.id] = []; });
+  markers.forEach(function (m) {
+    m.pl.e.forEach(function (ev) {
+      if (!ev.y) return;
+      (ev.p || []).forEach(function (id) { if (byPerson[id]) byPerson[id].push({ ev: ev, m: m }); });
+    });
+  });
+  Object.keys(byPerson).forEach(function (id) { byPerson[id].sort(function (a, b) { return a.ev.o - b.ev.o; }); });
+  var reduced = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
   function passes(ev) {
     if (!active[ev.k]) return false;
@@ -99,11 +121,35 @@
     return (from == null || ev.y >= from) && (to == null || ev.y <= to);
   }
 
-  function refresh() {
+  // The years of the events that pass the filters give the range of the animation.
+  function bounds() {
+    var lo = Infinity, hi = -Infinity;
     markers.forEach(function (m) {
-      m.shown = m.pl.e.filter(passes);
+      m.pl.e.forEach(function (ev) { if (ev.y && passes(ev)) { lo = Math.min(lo, ev.y); hi = Math.max(hi, ev.y); } });
+    });
+    return lo > hi ? [0, 0] : [lo, hi];
+  }
+  // During the animation an event shows once its year is reached; undated ones only at the end.
+  function timeOk(ev) {
+    if (cur == null) return true;
+    return ev.y ? ev.y <= cur : cur >= bnd[1];
+  }
+
+  function refresh() {
+    bnd = bounds();
+    if (cur != null) {
+      cur = Math.max(bnd[0], Math.min(bnd[1], cur));
+      yearEl.textContent = String(cur);
+    }
+    slider.min = bnd[0]; slider.max = bnd[1];
+    slider.value = cur == null ? bnd[1] : cur;
+    markers.forEach(function (m) {
+      m.base = m.pl.e.filter(passes);
+      m.shown = m.base.filter(timeOk);
       var n = m.shown.length;
       m.g.setAttribute("visibility", n ? "visible" : "hidden");
+      var grew = n > m.seen;
+      m.seen = n;
       if (!n) return;
       var count = {}, best = "other", bestN = -1;
       m.shown.forEach(function (ev) { count[ev.k] = (count[ev.k] || 0) + 1; });
@@ -111,11 +157,68 @@
       var r = Math.min(17, 9 + Math.sqrt(n) * 1.6);
       m.r = r;
       m.shape.setAttribute("d", symPath(best, r));
-      m.g.setAttribute("class", "mk k-" + best + (selected === m ? " sel" : ""));
+      var hot = cur != null && m.shown.some(function (ev) { return ev.y && ev.y > cur - 10; });
+      var popping = m.g.classList.contains("pop");
+      m.g.setAttribute("class", "mk k-" + best + (selected === m ? " sel" : "") + (hot ? " hot" : "") + (popping ? " pop" : ""));
+      m.ring.setAttribute("r", hot ? (r + 5).toFixed(1) : 0);
+      if (grew && playing) { // the new events pop out once; the CSS switches this off for reduced motion
+        m.g.classList.remove("pop");
+        void m.g.getBoundingClientRect();
+        m.g.classList.add("pop");
+      }
       m.label.textContent = n > 1 ? String(n) : "";
       m.g.setAttribute("aria-label", m.pl.n + ", " + n + " " + T.mapevents);
     });
+    rebuildWays();
     if (selected) showInfo(selected);
+    place();
+  }
+
+  // ---------- paths: an arrow for each move of a person ----------
+  // Consecutive dated events of a person at different places make a move; the same place in a row is one stay.
+  function rebuildWays() {
+    wayLayer.textContent = "";
+    ways = [];
+    if (!waysOn) return;
+    var ids = who ? [who] : Object.keys(byPerson);
+    ids.forEach(function (id) {
+      var stops = [];
+      (byPerson[id] || []).forEach(function (x) {
+        if (!passes(x.ev)) return;
+        var last = stops[stops.length - 1];
+        if (!last || last.m !== x.m) stops.push({ m: x.m, y: x.ev.y });
+      });
+      for (var i = 1; i < stops.length; i++) {
+        var a = stops[i - 1], b = stops[i];
+        if (cur != null && b.y > cur) break; // the move has not happened yet
+        var g = el("g", { "class": "way " + (who ? "one" : "all"), visibility: "hidden" });
+        var title = T.mapwaytitle.replace("{n}", pname[id]).replace("{a}", a.m.pl.n).replace("{b}", b.m.pl.n).replace("{y}", b.y);
+        g.appendChild(el("title", {}, title));
+        var halo = el("line", { "class": "halo" }), line = el("line", { "class": "wl" }), head = el("path", { "class": "wh" });
+        g.appendChild(halo); g.appendChild(line); g.appendChild(head);
+        (function (pid) { g.addEventListener("click", function () { if (!moved) setWho(pid); }); })(id);
+        wayLayer.appendChild(g);
+        ways.push({ g: g, halo: halo, line: line, head: head, a: a.m, b: b.m, one: !!who });
+      }
+    });
+  }
+  function placeWays() {
+    ways.forEach(function (w) {
+      var x1 = w.a.wx * view.k + view.x, y1 = w.a.wy * view.k + view.y, x2 = w.b.wx * view.k + view.x, y2 = w.b.wy * view.k + view.y;
+      var dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), r1 = (w.a.r || 9) + 2, r2 = (w.b.r || 9) + 3;
+      if (len < r1 + r2 + 10) { w.g.setAttribute("visibility", "hidden"); return; } // the places touch at this zoom
+      w.g.setAttribute("visibility", "visible");
+      var ux = dx / len, uy = dy / len, sx = x1 + ux * r1, sy = y1 + uy * r1, ex = x2 - ux * r2, ey = y2 - uy * r2;
+      var hs = w.one ? 11 : 8, bx = ex - ux * hs, by = ey - uy * hs, nx = -uy * hs * 0.5, ny = ux * hs * 0.5;
+      [w.halo, w.line].forEach(function (l) {
+        l.setAttribute("x1", sx.toFixed(1)); l.setAttribute("y1", sy.toFixed(1));
+        l.setAttribute("x2", (w.one ? bx : ex).toFixed(1)); l.setAttribute("y2", (w.one ? by : ey).toFixed(1));
+      });
+      // the chosen person gets a filled triangle, everyone else an open chevron: told apart without colour
+      w.head.setAttribute("d", w.one
+        ? "M" + ex.toFixed(1) + " " + ey.toFixed(1) + "L" + (bx + nx).toFixed(1) + " " + (by + ny).toFixed(1) + "L" + (bx - nx).toFixed(1) + " " + (by - ny).toFixed(1) + "Z"
+        : "M" + (bx + nx).toFixed(1) + " " + (by + ny).toFixed(1) + "L" + ex.toFixed(1) + " " + ey.toFixed(1) + "L" + (bx - nx).toFixed(1) + " " + (by - ny).toFixed(1));
+    });
   }
 
   function place() {
@@ -123,6 +226,7 @@
     markers.forEach(function (m) {
       m.g.setAttribute("transform", "translate(" + (m.wx * view.k + view.x).toFixed(1) + " " + (m.wy * view.k + view.y).toFixed(1) + ")");
     });
+    placeWays();
   }
 
   // ---------- view ----------
@@ -144,14 +248,14 @@
     return 0;
   }
   function cluster(vis) {
-    var mlon = median(vis.map(function (m) { return [m.pl.lon, m.shown.length]; }));
-    var mlat = median(vis.map(function (m) { return [m.pl.lat, m.shown.length]; }));
+    var mlon = median(vis.map(function (m) { return [m.pl.lon, m.base.length]; }));
+    var mlat = median(vis.map(function (m) { return [m.pl.lat, m.base.length]; }));
     var withD = vis.map(function (m) {
       var dx = (m.pl.lon - mlon) * Math.cos(mlat * Math.PI / 180), dy = m.pl.lat - mlat;
       return { m: m, d: Math.hypot(dx, dy) };
     }).sort(function (a, b) { return a.d - b.d; });
-    var total = vis.reduce(function (n, m) { return n + m.shown.length; }, 0), acc = 0, keep = [], last = 0, i = 0;
-    for (; i < withD.length && acc < 0.8 * total; i++) { acc += withD[i].m.shown.length; keep.push(withD[i].m); last = withD[i].d; }
+    var total = vis.reduce(function (n, m) { return n + m.base.length; }, 0), acc = 0, keep = [], last = 0, i = 0;
+    for (; i < withD.length && acc < 0.8 * total; i++) { acc += withD[i].m.base.length; keep.push(withD[i].m); last = withD[i].d; }
     for (; i < withD.length && withD[i].d <= 1.5 * last + 2; i++) { keep.push(withD[i].m); last = withD[i].d; }
     return keep;
   }
@@ -161,7 +265,7 @@
     if (b) b.hidden = !n;
   }
   function fitMarkers(everything) {
-    var vis = markers.filter(function (m) { return m.shown.length; });
+    var vis = markers.filter(function (m) { return m.base.length; }); // the animation does not move the view
     if (!vis.length) vis = markers;
     var inner = everything === true || vis.length < 3 ? vis : cluster(vis);
     outside(vis.length - inner.length);
@@ -260,6 +364,102 @@
     document.getElementById(id).addEventListener("input", function () { from = year("map-from"); to = year("map-to"); refresh(); });
   });
 
+  // ---------- time animation ----------
+  var anim = document.getElementById("map-anim"), playB = document.getElementById("map-play"), stopB = document.getElementById("map-stop"),
+    speed = document.getElementById("map-speed"), yearEl = document.getElementById("map-year");
+  function setPlaying(on) {
+    playing = on;
+    playB.textContent = on ? T.mappause : T.mapplay;
+    if (!on && timer) { clearTimeout(timer); timer = null; }
+  }
+  function setYear(y) {
+    cur = y;
+    yearEl.textContent = String(y);
+    yearEl.hidden = false;
+    stopB.hidden = false;
+    refresh();
+  }
+  function nextYear() { // the reduced-motion step: straight to the next year that has an event
+    var best = bnd[1];
+    markers.forEach(function (m) { m.pl.e.forEach(function (ev) { if (ev.y && ev.y > cur && ev.y < best && passes(ev)) best = ev.y; }); });
+    return best;
+  }
+  function step() {
+    timer = null;
+    if (!playing) return;
+    var next = reduced.matches ? nextYear() : cur + 1;
+    if (next >= bnd[1]) { setYear(bnd[1]); setPlaying(false); return; }
+    setYear(next);
+    var s = parseInt(speed.value, 10) || 2;
+    timer = setTimeout(step, (reduced.matches ? [1400, 900, 500] : [300, 150, 60])[s - 1]);
+  }
+  var span0 = bounds();
+  if (anim && span0[1] > span0[0]) {
+    anim.hidden = false;
+    playB.addEventListener("click", function () {
+      if (playing) { setPlaying(false); return; }
+      if (cur == null || cur >= bnd[1]) setYear(bnd[0]);
+      setPlaying(true);
+      timer = setTimeout(step, 0);
+    });
+    stopB.addEventListener("click", function () {
+      setPlaying(false);
+      cur = null;
+      yearEl.hidden = true;
+      stopB.hidden = true;
+      refresh();
+    });
+    slider.addEventListener("input", function () { setPlaying(false); setYear(parseInt(slider.value, 10)); });
+  }
+
+  // ---------- paths: switch and person selection ----------
+  var waysBox = document.getElementById("map-ways-box"), waysCb = document.getElementById("map-ways"),
+    personIn = document.getElementById("map-person"), personList = document.getElementById("map-people"),
+    personClear = document.getElementById("map-person-clear"), labels = {};
+  function setWho(id) {
+    who = id;
+    if (id) { waysOn = true; waysCb.checked = true; }
+    var label = id ? labels[id] : "";
+    if (personIn.value !== label) personIn.value = label;
+    personClear.hidden = !id;
+    refresh();
+  }
+  if (waysBox && (D.people || []).length) {
+    waysBox.hidden = false;
+    var seenName = {};
+    D.people.forEach(function (p) { seenName[p.n] = (seenName[p.n] || 0) + 1; });
+    D.people.forEach(function (p) {
+      labels[p.id] = seenName[p.n] > 1 ? p.n + " (" + p.id + ")" : p.n;
+      personList.appendChild(h("option", { value: labels[p.id] }));
+    });
+    waysCb.addEventListener("change", function () {
+      waysOn = waysCb.checked;
+      if (!waysOn) { who = null; personIn.value = ""; personClear.hidden = true; }
+      refresh();
+    });
+    function lookup(text, loose) {
+      var t = text.trim().toLowerCase(), hit = null, part = [];
+      if (!t) return null;
+      D.people.forEach(function (p) {
+        var l = labels[p.id].toLowerCase();
+        if (l === t) hit = p.id;
+        else if (l.indexOf(t) >= 0) part.push(p.id);
+      });
+      return hit || (loose && part.length === 1 ? part[0] : null);
+    }
+    personIn.addEventListener("input", function () {
+      var id = lookup(personIn.value, false);
+      if (id) setWho(id);
+      else if (!personIn.value.trim() && who) setWho(null);
+    });
+    personIn.addEventListener("change", function () { // Enter or leaving the field: a single partial match counts
+      var id = lookup(personIn.value, true);
+      if (id) setWho(id);
+      else if (who) personIn.value = labels[who];
+    });
+    personClear.addEventListener("click", function () { setWho(null); });
+  }
+
   // ---------- info panel ----------
   var info = document.getElementById("map-info");
   function showInfo(m) {
@@ -278,6 +478,14 @@
       li.appendChild(sym);
       li.appendChild(h("a", { href: ev.u }, ev.w));
       li.appendChild(document.createTextNode(" · " + ev.l));
+      (ev.p || []).forEach(function (id) { // the path of a person of this event
+        var one = ev.p.length === 1;
+        var b = h("button", { type: "button", "class": "wayb", title: T.mapwayof.replace("{n}", pname[id]), "aria-label": T.mapwayof.replace("{n}", pname[id]) },
+          "→ " + (one ? T.mapway : pname[id]));
+        b.addEventListener("click", function () { setWho(id); });
+        li.appendChild(document.createTextNode(" "));
+        li.appendChild(b);
+      });
       ul.appendChild(li);
     });
     info.appendChild(ul);

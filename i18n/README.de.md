@@ -160,6 +160,19 @@ schließt mit Escape oder einem Klick daneben. Die Karte zeigt je Ort eine Marki
 häufigste Ereignisart, die Zahl zählt die Ereignisse), einen Filter nach Ereignisart und Jahresspanne und ein
 Feld, das beim Anklicken die Personen und Ereignisse des Ortes mit Links auf ihre Seiten auflistet.
 
+Jedes Ereignis mit Ort ist eine Station der Karte, gleich welcher Art (Geburt, Taufe, Wohnort, Beruf, Ausbildung,
+Militär, Aus- und Einwanderung, Religion, Tod, Bestattung, Familienereignisse, Sonstiges); der Filter gruppiert
+sie. **Abspielen** lässt das Jahr vom frühesten bis zum spätesten Ereignis laufen: Eine Markierung erscheint, wenn
+ihr erstes Ereignis erreicht ist, und bleibt; das jüngste Jahrzehnt ist umringt, neue Ereignisse springen einmal
+auf; das Jahr steht groß in der Ecke, der Regler spult, drei Tempi. Ereignisse ohne Jahr erscheinen am Ende oder
+nach „Stopp“. Nichts startet von selbst; bei `prefers-reduced-motion` springt Abspielen von Ereignisjahr zu
+Ereignisjahr ohne Effekte. **Wege zeigen** (Vorgabe aus) zeichnet für jeden Umzug einer Person einen Pfeil:
+aufeinanderfolgende datierte Ereignisse an verschiedenen Orten, nach Datum sortiert, ein Aufenthalt am selben Ort
+zählt einmal; ein Familienereignis (Heirat) zählt für beide Partner. Die Wege aller sind gestrichelt mit offener
+Spitze, der Weg der im Personenfeld (oder mit dem Knopf „Weg“ im Ortsfeld) gewählten Person durchgezogen, dicker,
+mit gefüllter Spitze, nichts hängt an der Farbe. Beim Abspielen erscheint ein Pfeil, wenn sein Umzug erreicht ist.
+Die öffentliche Ausgabe listet und zeichnet nur sichtbare Personen.
+
 kinfile bringt keine Koordinaten mit. Die Archivbetreuung führt ein Ortsverzeichnis unter `places:` in
 `kinfile.yaml`: Schlüssel ist der Ort, wie er in den Ereignissen steht, `lat` und `lon` sind Dezimalgrad,
 `aliases` weitere Schreibweisen desselben Ortes. Namen werden ohne Groß-/Kleinschreibung, Akzente und
