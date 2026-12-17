@@ -203,3 +203,13 @@ body.full .tree-info:empty { display: none; }
   .map-tools .kind { font-size: .82rem; }
 }
 @media print { .topbar, .nav-backdrop { display: none !important; } }
+.map-tools .filters { display: contents; }
+.map-tools .tools-toggle { display: none; }
+.map .sea { fill: #cfe3ee; stroke: none; }
+.map .world-land { fill: #f1eee5; stroke: #b9b3a3; stroke-width: .8; vector-effect: non-scaling-stroke; }
+@media (prefers-color-scheme: dark) { .map .sea { fill: #1b2a35; } .map .world-land { fill: #2b2f2c; stroke: #55594f; } }
+@media (max-width: 600px) {
+  .map-tools .tools-toggle { display: inline-block; }
+  .map-tools.collapsed .filters { display: none; }
+  .map-tools .filters { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; flex: 1 1 100%; order: 5; }
+}

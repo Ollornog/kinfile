@@ -269,17 +269,30 @@ async def open_menu(page, name: str) -> None:
 
 async def map_page(b, base: str, urls: list, public: bool) -> None:
     ed = "public" if public else "internal"
-    want = 3 if public else 6
+    want = 4 if public else 7
     page = await b.page()
     await page.size(1280, 900)
     async with page.failing(f"{ed}-map"):
         await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
         await full_window(page, "#map", f"{ed} map")
+        r.check(f"{ed} map: the filters are open on a wide screen",
+                await page.js("document.querySelector('#map-filters .kind').getBoundingClientRect().height") > 20)
         n = await page.js(f"{MARKERS}.length")
         r.check(f"{ed} map draws {want} markers", n == want, str(n))
-        inside = await page.js(f"""(() => {{ const m = document.getElementById('map').getBoundingClientRect();
-            return {MARKERS}.every(g => {{ const b = g.getBoundingClientRect(); return b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom; }}); }})()""")
-        r.check(f"{ed} map fits all markers on load", inside is True)
+        inview = f"""(() => {{ const m = document.getElementById('map').getBoundingClientRect();
+            return {MARKERS}.filter(g => {{ const b = g.getBoundingClientRect(); return b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom; }}).length; }})()"""
+        r.check(f"{ed} map: the first view holds the main cluster and leaves the far-away place out", await page.js(inview) == want - 1, str(await page.js(inview)))
+        k_first = await page.js(WORLD_K)
+        r.check(f"{ed} map: a hint names the places outside the view", "1 " in await page.js("document.getElementById('map-outside').textContent")
+                and await page.js("document.getElementById('map-all').hidden") is False)
+        await click(page, "#map-all")
+        r.check(f"{ed} map: 'show all' fits everything", await page.js(inview) == want and await page.js(WORLD_K) < k_first)
+        onland = await page.js("""(() => { const lon = 151.21, lat = -33.87, W = 1000, sn = Math.sin(lat * Math.PI / 180);
+            const x = (lon + 180) / 360 * W, y = (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * W;
+            return document.querySelector('#map path.world-land').isPointInFill(new DOMPoint(x, y)); })()""")
+        r.check(f"{ed} map: the far-away place lies on the world outline", onland is True)
+        await click(page, "#map-fit")
+        r.check(f"{ed} map: the fit button returns to the main cluster", await page.js(inview) == want - 1)
         note = await page.js("document.getElementById('map-note').textContent")
         r.check(f"{ed} map says how many places lack coordinates", "1 " in note and not await page.js("document.getElementById('map-note').hidden"), note)
         dom = await page.js("document.documentElement.outerHTML")
@@ -314,9 +327,7 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
         xy1 = await page.js(WORLD_XY)
         r.check(f"{ed} map: dragging pans", abs(xy1[0] - xy0[0] - 60) < 2 and abs(xy1[1] - xy0[1] + 40) < 2, f"{xy0} -> {xy1}")
         await click(page, "#map-fit")
-        r.check(f"{ed} map: the fit button shows all markers again",
-                await page.js(f"""(() => {{ const m = document.getElementById('map').getBoundingClientRect();
-                return {MARKERS}.every(g => {{ const b = g.getBoundingClientRect(); return b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom; }}); }})()""") is True)
+        r.check(f"{ed} map: the fit button shows the main cluster again", await page.js(inview) == want - 1)
 
         # A marker lists the persons and events with links.
         await click(page, "#map g.mk[aria-label^='Talheim']")
@@ -358,7 +369,14 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
         await page.size(360, 740)
         await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
         await full_window(page, "#map", f"{ed} map on a narrow screen")
-        r.check(f"{ed} map on a narrow screen: the map keeps room", await page.js("document.getElementById('map').getBoundingClientRect().height") > 300)
+        r.check(f"{ed} map on a narrow screen: the map keeps room", await page.js("document.getElementById('map').getBoundingClientRect().height") > 480)
+        r.check(f"{ed} map on a narrow screen: the filters start collapsed",
+                await page.js("document.querySelector('#map-filters .kind').getBoundingClientRect().height") == 0
+                and await page.js("document.getElementById('map-tools-toggle').getAttribute('aria-expanded')") == "false")
+        await click(page, "#map-tools-toggle")
+        r.check(f"{ed} map on a narrow screen: the toggle opens the filters",
+                await page.js("document.querySelector('#map-filters .kind').getBoundingClientRect().height") > 20)
+        await click(page, "#map-tools-toggle")
         await open_menu(page, f"{ed} map on a narrow screen")
     await clean(page, f"{ed} map narrow")
     urls.extend(x["url"] for x in page.network.values())

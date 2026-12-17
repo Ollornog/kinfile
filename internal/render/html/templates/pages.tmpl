@@ -182,20 +182,25 @@
 
 {{define "map"}}{{template "head" .}}
 <section class="map-page">
-  <div class="map-tools">
+  <div class="map-tools" id="map-tools">
+    <button type="button" id="map-tools-toggle" class="tools-toggle" aria-controls="map-filters" aria-expanded="true">{{t "ui.mapfilters"}}</button>
+    <span class="filters" id="map-filters">
     <fieldset class="kinds"><legend class="sr">{{t "ui.mapkinds"}}</legend>
       {{range .Data.Kinds}}<label class="kind k-{{.ID}}"><input type="checkbox" data-kind="{{.ID}}" checked> <svg class="sym" viewBox="-8 -8 16 16" aria-hidden="true"><path data-sym="{{.ID}}"/></svg> {{.Text}}</label>
       {{end}}
     </fieldset>
     <span class="yearrange"><label>{{t "ui.mapyears"}} {{t "ui.mapfrom"}} <input type="number" id="map-from" inputmode="numeric" min="0" max="3000"></label>
       <label>{{t "ui.mapto"}} <input type="number" id="map-to" inputmode="numeric" min="0" max="3000"></label></span>
+    </span>
     <span class="zoom">
       <button type="button" id="map-in" title="{{t "ui.zoomin"}}" aria-label="{{t "ui.zoomin"}}">+</button>
       <button type="button" id="map-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
       <button type="button" id="map-fit" title="{{t "ui.mapfit"}}" aria-label="{{t "ui.mapfit"}}">⟲</button>
+      <button type="button" id="map-all" title="{{t "ui.mapall"}}" hidden>{{t "ui.mapall"}}</button>
     </span>
     <details class="help"><summary aria-label="{{t "ui.help"}}" title="{{t "ui.help"}}">?</summary><p>{{t "ui.maphelp"}}</p></details>
     <span id="map-note" class="map-note muted small" aria-live="polite"></span>
+    <span id="map-outside" class="map-note muted small" aria-live="polite"></span>
   </div>
   <div id="map" class="map" tabindex="0" role="application" aria-label="{{t "nav.map"}}">
     <noscript><p>{{t "ui.mapnoscript"}}</p></noscript>
