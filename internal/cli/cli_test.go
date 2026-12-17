@@ -3,6 +3,7 @@ package cli
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"flag"
 	"io"
 	"io/fs"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -106,6 +108,9 @@ var secrets = []string{
 	"Jasper", "1968-02-29", "29.02.1968", "29 FEB 1968", "JASPERTEXT-QWE", "jasper-portrait",
 	// P0008 Wiebke Sturmfels (private)
 	"Wiebke", "Sturmfels", "PRIVATTEXT-WIEBKE", "Ferndorf",
+	// places that only occur in events of hidden persons (they have coordinates, so a leak would draw them on the map)
+	// (Lindenau is left out: the prose of F0003 names it and prose is not the map's business)
+	"Hafenstadt",
 	// P0011 Mareike Ostendorf (living) and the family of two living partners
 	"Mareike", "Ostendorf", "1970-11-11", "11.11.1970", "PAARTEXT-LEBENDE",
 	// private blocks and events
@@ -407,4 +412,120 @@ func TestVersion(t *testing.T) {
 			t.Errorf("%s printed %q, want %q", arg, out.String(), want)
 		}
 	}
+}
+
+// mapJSON reads the data of the map page (the kf-map block).
+func mapJSON(t *testing.T, dir string) (data struct {
+	Places []struct {
+		N      string  `json:"n"`
+		Lat    float64 `json:"lat"`
+		Lon    float64 `json:"lon"`
+		Events []struct {
+			K string `json:"k"`
+			Y int    `json:"y"`
+			L string `json:"l"`
+			W string `json:"w"`
+			U string `json:"u"`
+		} `json:"e"`
+	} `json:"places"`
+	Missing int `json:"missing"`
+}, page string) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, "map.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?s)<script type="application/json" id="kf-map">(.*?)</script>`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("map.html has no kf-map data")
+	}
+	if err := json.Unmarshal(m[1], &data); err != nil {
+		t.Fatal(err)
+	}
+	return data, string(b)
+}
+
+func TestMapPageInternal(t *testing.T) {
+	dir := copyTestdata(t)
+	if code, out := run(t, "build", dir); code != 0 {
+		t.Fatal(out)
+	}
+	out := filepath.Join(dir, "ausgabe", "intern")
+	d, page := mapJSON(t, out)
+	got := map[string]int{}
+	for _, p := range d.Places {
+		got[p.N] = len(p.Events)
+	}
+	for _, want := range []string{"Kleinweiler", "Neustadt am Fluss", "Talheim", "Lindenau", "Ferndorf", "Hafenstadt"} {
+		if got[want] == 0 {
+			t.Errorf("internal map lacks %s: %v", want, got)
+		}
+	}
+	if d.Missing != 1 || got["Oberheide"] != 0 {
+		t.Errorf("Oberheide has no coordinates: missing=%d, drawn=%v", d.Missing, got["Oberheide"])
+	}
+	for _, p := range d.Places {
+		if p.N == "Neustadt am Fluss" {
+			if p.Lat != 49.35 || p.Lon != 8.14 {
+				t.Errorf("coordinates: %v %v", p.Lat, p.Lon)
+			}
+			linked := false
+			for _, e := range p.Events {
+				linked = linked || (e.U == "P0005.html" && e.K == "birth" && e.Y == 1940)
+			}
+			if !linked {
+				t.Errorf("no birth of P0005 at Neustadt am Fluss: %+v", p.Events)
+			}
+		}
+	}
+	for _, s := range []string{`href="map.html"`, `src="assets/mapbase.js"`, `src="assets/map.js"`, `class="topbar"`} {
+		if !strings.Contains(page, s) {
+			t.Errorf("map.html lacks %s", s)
+		}
+	}
+	// The tree uses the whole window too; the other pages keep their header and footer.
+	idx, _ := os.ReadFile(filepath.Join(out, "index.html"))
+	people, _ := os.ReadFile(filepath.Join(out, "people.html"))
+	if !bytes.Contains(idx, []byte(`class="topbar"`)) || bytes.Contains(people, []byte(`class="topbar"`)) {
+		t.Error("only the tree and the map page use the full window")
+	}
+	if bytes.Contains(people, []byte("mapbase.js")) {
+		t.Error("the base map is loaded on a page that has no map")
+	}
+	assertSelfContained(t, out, false)
+}
+
+// The map of the public edition is built from the redacted data: places that only occur in events of living
+// or private people (they all have coordinates in the gazetteer) must not be drawn, listed or counted.
+func TestMapPagePublicHidesHiddenPlaces(t *testing.T) {
+	dir := copyTestdata(t)
+	if code, out := run(t, "build", dir, "--public"); code != 0 {
+		t.Fatal(out)
+	}
+	out := filepath.Join(dir, "ausgabe", "oeffentlich")
+	d, page := mapJSON(t, out)
+	var names []string
+	for _, p := range d.Places {
+		names = append(names, p.N)
+		for _, e := range p.Events {
+			for _, hidden := range []string{"P0006", "P0007", "P0008", "P0011", "F0003", "F0004"} {
+				if strings.HasPrefix(e.U, hidden) {
+					t.Errorf("public map links %s at %s", e.U, p.N)
+				}
+			}
+		}
+	}
+	sort.Strings(names)
+	if strings.Join(names, ",") != "Kleinweiler,Neustadt am Fluss,Talheim" {
+		t.Errorf("public map places: %v", names)
+	}
+	for _, s := range []string{"Lindenau", "Ferndorf", "Hafenstadt", "50.9", "53.55", "12.3"} {
+		if strings.Contains(page, s) {
+			t.Errorf("public map.html contains %q", s)
+		}
+	}
+	if d.Missing != 1 {
+		t.Errorf("missing count in the public edition: %d", d.Missing)
+	}
+	assertSelfContained(t, out, true)
 }

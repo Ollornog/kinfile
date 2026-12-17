@@ -21,6 +21,25 @@
     return e;
   }
 
+  // ---------- navigation overlay (full-window pages) ----------
+  (function () {
+    var btn = document.getElementById("menu-btn"), nav = document.getElementById("nav");
+    if (!btn || !nav) return;
+    var back = document.getElementById("nav-backdrop");
+    function set(open) {
+      document.body.classList.toggle("nav-open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) { var a = nav.querySelector("nav a"); if (a) a.focus(); } else btn.focus();
+    }
+    btn.addEventListener("click", function (e) { e.preventDefault(); set(!document.body.classList.contains("nav-open")); });
+    if (back) back.addEventListener("click", function () { set(false); });
+    var close = nav.querySelector(".menu-close");
+    if (close) close.addEventListener("click", function (e) { e.preventDefault(); set(false); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("nav-open")) set(false);
+    });
+  })();
+
   // ---------- print buttons ----------
   document.querySelectorAll("[data-print]").forEach(function (b) {
     b.addEventListener("click", function () { window.print(); });

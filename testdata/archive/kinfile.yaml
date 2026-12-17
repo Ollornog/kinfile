@@ -15,3 +15,12 @@ dirs:
   archive: archiv
 lint:
   forbidden_chars: ["\u2013", "\u2014"]
+# Gazetteer for the map page. Invented places; Oberheide has no entry on purpose (it shows up as a notice).
+# Lindenau, Ferndorf and Hafenstadt only occur in events of living people: they must not reach the public map.
+places:
+  Kleinweiler: {lat: 49.12, lon: 8.05}
+  Neustadt am Fluss: {lat: 49.35, lon: 8.14, aliases: ["Neustadt a. F."]}
+  Talheim: {lat: 49.07, lon: 9.22}
+  Lindenau: {lat: 51.32, lon: 12.30}
+  Ferndorf: {lat: 50.90, lon: 8.00}
+  Hafenstadt: {lat: 53.55, lon: 9.99}

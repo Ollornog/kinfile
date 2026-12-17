@@ -283,3 +283,27 @@ func TestReportGroupsAndSummary(t *testing.T) {
 		t.Error("HasErrors = false")
 	}
 }
+
+func TestPlaceCoordsNotice(t *testing.T) {
+	// Without a gazetteer the archive does not use the map: no notices.
+	for _, f := range runCheck(t, baseline()) {
+		if f.Code == "place_no_coords" {
+			t.Errorf("notice without gazetteer: %s", f.Message)
+		}
+	}
+	files := baseline()
+	files["kinfile.yaml"] += "places:\n  Adorf: {lat: 50, lon: 8}\n"
+	var got []Finding
+	for _, f := range runCheck(t, files) {
+		if f.Code == "place_no_coords" {
+			got = append(got, f)
+		}
+	}
+	// Bdorf is named in an event and not in the gazetteer; Adorf is.
+	if len(got) != 1 {
+		t.Fatalf("want 1 notice, got %d: %+v", len(got), got)
+	}
+	if f := got[0]; f.Severity != Notice || f.Kind != "other" || !strings.Contains(f.Message, "Bdorf") {
+		t.Errorf("unexpected finding: %+v", f)
+	}
+}

@@ -10,10 +10,12 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Ollornog/kinfile/internal/config"
 	"github.com/Ollornog/kinfile/internal/dates"
 	"github.com/Ollornog/kinfile/internal/i18n"
 	"github.com/Ollornog/kinfile/internal/load"
 	"github.com/Ollornog/kinfile/internal/model"
+	"github.com/Ollornog/kinfile/internal/places"
 	"github.com/Ollornog/kinfile/internal/redact"
 	"github.com/Ollornog/kinfile/internal/seal"
 	"github.com/Ollornog/kinfile/internal/slug"
@@ -100,6 +102,7 @@ func Run(r *load.Result) []Finding {
 	c.forbiddenChars(r)
 	c.publicFirstNames()
 	c.namesMaps()
+	c.placeCoords()
 	sortFindings(c.findings)
 	return c.findings
 }
@@ -538,4 +541,37 @@ func For(fs []Finding, id string) []Finding {
 		}
 	}
 	return out
+}
+
+// placeCoords (only for an archive that keeps a gazetteer) reports every place named in an event that has no coordinates in the gazetteer (places: in
+// kinfile.yaml). Such a place is not drawn on the map page, which is no error.
+func (c *checker) placeCoords() {
+	if len(c.a.Config.Places) == 0 {
+		return // no gazetteer: the archive does not use the map
+	}
+	gaz := places.New(c.a.Config)
+	count := map[string]int{}
+	add := func(events []model.Event) {
+		for _, e := range events {
+			if name := strings.TrimSpace(e.Place); name != "" {
+				if _, _, ok := gaz.Lookup(name); !ok {
+					count[name]++
+				}
+			}
+		}
+	}
+	for _, p := range c.a.People {
+		add(p.Events)
+	}
+	for _, f := range c.a.Families {
+		add(f.Events)
+	}
+	names := make([]string, 0, len(count))
+	for n := range count {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		c.add(Notice, "place_no_coords", "other", "", config.FileName, n, count[n])
+	}
 }

@@ -77,7 +77,7 @@ func (s *site) index() error {
 		"ui.names", "ui.callname", "ui.birthname", "ui.marriedname", "ui.aka"} {
 		td.Text[strings.TrimPrefix(k, "ui.")] = s.t(k)
 	}
-	return s.render("index.html", "tree", pageData{Title: s.t("nav.tree"), Nav: "tree", Data: td, Script: true})
+	return s.render("index.html", "tree", pageData{Title: s.t("nav.tree"), Nav: "tree", Data: td, Script: true, Full: true})
 }
 
 // otherNames lists, for the tree details, the names a person is known by besides the shown one: full name

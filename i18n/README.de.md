@@ -63,6 +63,8 @@ dirs: {people: personen, families: familien, sources: quellen, research: recherc
        context: kontext, output: ausgabe, archive: archiv}
 lint:
   forbidden_chars: ["–", "—"]
+places:                  # Ortsverzeichnis für die Kartenseite, siehe „Karte“
+  Kleinweiler: {lat: 49.12, lon: 8.05}
 ```
 
 ### Person
@@ -150,13 +152,40 @@ received: 2026-12-15
 ---
 ```
 
+## Karte
+
+`map.html` (Navigationspunkt „Karte“) zeichnet die Orte aller Ereignisse auf eine Grundkarte. Wie der Stammbaum
+nutzt die Kartenseite das ganze Fenster; die Navigation öffnet der Knopf „Menü“ in einer schmalen Kopfleiste, sie
+schließt mit Escape oder einem Klick daneben. Die Karte zeigt je Ort eine Markierung (Form und Farbe nennen die
+häufigste Ereignisart, die Zahl zählt die Ereignisse), einen Filter nach Ereignisart und Jahresspanne und ein
+Feld, das beim Anklicken die Personen und Ereignisse des Ortes mit Links auf ihre Seiten auflistet.
+
+kinfile bringt keine Koordinaten mit. Die Archivbetreuung führt ein Ortsverzeichnis unter `places:` in
+`kinfile.yaml`: Schlüssel ist der Ort, wie er in den Ereignissen steht, `lat` und `lon` sind Dezimalgrad,
+`aliases` weitere Schreibweisen desselben Ortes. Namen werden ohne Groß-/Kleinschreibung, Akzente und
+Satzzeichen verglichen (`Köln` = `koeln`).
+
+```yaml
+places:
+  Köln: {lat: 50.9375, lon: 6.9603, aliases: [Cöln, Colonia]}
+  Neustadt am Fluss: {lat: 49.35, lon: 8.14}
+```
+
+Ein Ort ohne Eintrag wird nicht gezeichnet; die Seite sagt, wie viele Orte fehlen, und sobald das Archiv ein
+Ortsverzeichnis hat, meldet `kinfile check` jeden davon als Hinweis (nie als Fehler). Die Karte zeichnet das
+Seitenskript aus einem mitgelieferten Umriss Europas (`internal/render/html/assets/mapbase.js`, erzeugt mit
+`scripts/build_mapbase.py` aus Natural Earth, gemeinfrei, vereinfacht):
+keine Kacheln, keine Anfragen, sie läuft auch von `file://`. Verschieben und Zoomen per Ziehen, Mausrad,
+Zwei-Finger-Geste, Tasten und Knöpfe. Die öffentliche Ausgabe baut die Karte aus der geschwärzten Kopie; Orte, die
+nur in Ereignissen verborgener Personen vorkommen, werden weder gezeichnet noch aufgelistet.
+
 ## Prüfungen
 
 | Stufe | Meldungen |
 |---|---|
 | ❌ Fehler | Frontmatter nicht lesbar, ID fehlt oder doppelt, unbekannte Verweise (Frontmatter und Text), fehlende Akte, geänderte oder fehlende versiegelte Originale, unbekannter Ereignistyp, ungültiges Datum oder ungültiger Wert |
 | ⚠️ Beleg fehlt | Pflichtereignis fehlt (Geburt; Tod bei `living: false`; Heirat bei `type: marriage`), Ereignis oder Elternverweis ohne Quelle, Pflichtereignis ohne Datum oder Ort |
-| ℹ️ Hinweis | widersprüchliche Pflichtereignisse ohne `preferred`, veralteter Ordnername, Quelle ohne Datei und URL, Person ohne jede Beziehung, Quelle nennt eine Person, deren Ereignisse sie nicht zitieren, verbotene Zeichen, unversiegelte Originale, öffentlicher Text nennt eine geschwärzte Person mit einem Vornamen, den auch eine sichtbare Person trägt |
+| ℹ️ Hinweis | Ort in einem Ereignis ohne Koordinaten unter `places:` (nur wenn das Archiv ein Ortsverzeichnis führt), widersprüchliche Pflichtereignisse ohne `preferred`, veralteter Ordnername, Quelle ohne Datei und URL, Person ohne jede Beziehung, Quelle nennt eine Person, deren Ereignisse sie nicht zitieren, verbotene Zeichen, unversiegelte Originale, öffentlicher Text nennt eine geschwärzte Person mit einem Vornamen, den auch eine sichtbare Person trägt |
 
 Der Bericht ist nach Stufe, dann nach Person, Familie und Quelle gruppiert und verlinkt die Dateien. Er
 enthält keinen Zeitstempel und kann daher versioniert werden.
@@ -199,4 +228,4 @@ Ausgabedatei samt zip-Inhalt nach Namen, Geburtsdaten und Texten der lebenden un
 
 ## Lizenz
 
-MIT, siehe [LICENSE](../LICENSE). Kontakt: mail@ollornog.de
+MIT, siehe [LICENSE](../LICENSE). Die mitgelieferte Grundkarte stammt aus Natural Earth (gemeinfrei). Kontakt: mail@ollornog.de

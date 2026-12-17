@@ -8,9 +8,15 @@
 <title>{{.Title}} · {{title}}</title>
 <link rel="stylesheet" href="assets/style.css">
 </head>
-<body class="{{if public}}ed-public{{else}}ed-internal{{end}}">
+<body class="{{if public}}ed-public{{else}}ed-internal{{end}}{{if .Full}} full{{end}}">
 <a class="skip" href="#main">{{t "ui.skip"}}</a>
-<header class="site">
+{{if .Full}}<div class="topbar">
+  <a class="menu-btn" id="menu-btn" href="#nav" aria-controls="nav" aria-expanded="false"><span aria-hidden="true">☰</span> {{t "ui.menu"}}</a>
+  <span class="topbar-title">{{.Title}}</span>
+  <span class="edition">{{if public}}🌐 {{t "ui.public"}}{{else}}🔒 {{t "ui.internal"}}{{end}}</span>
+</div>
+<div class="nav-backdrop" id="nav-backdrop"></div>{{end}}
+<header class="site" id="nav">
   <div class="brand"><a href="index.html">{{title}}</a>
     <span class="edition">{{if public}}🌐 {{t "ui.public"}}{{else}}🔒 {{t "ui.internal"}}{{end}}</span></div>
   <nav aria-label="Navigation">
@@ -20,17 +26,19 @@
     <a href="sources.html"{{if eq .Nav "sources"}} aria-current="page"{{end}}>{{t "nav.sources"}}</a>
     <a href="timeline.html"{{if eq .Nav "timeline"}} aria-current="page"{{end}}>{{t "nav.timeline"}}</a>
     <a href="places.html"{{if eq .Nav "places"}} aria-current="page"{{end}}>{{t "nav.places"}}</a>
+    <a href="map.html"{{if eq .Nav "map"}} aria-current="page"{{end}}>{{t "nav.map"}}</a>
     <a href="questions.html"{{if eq .Nav "questions"}} aria-current="page"{{end}}>{{t "nav.questions"}}</a>
     {{if haspages}}<a href="pages.html"{{if eq .Nav "pages"}} aria-current="page"{{end}}>{{t "nav.pages"}}</a>{{end}}
     {{if hasfinding}}<a href="findings.html"{{if eq .Nav "findings"}} aria-current="page"{{end}}>{{t "nav.findings"}}</a>{{end}}
   </nav>
+  {{if .Full}}<a class="menu-close" href="#main">✕ {{t "ui.close"}}</a>{{end}}
 </header>
 <main id="main">
 {{end}}
 
 {{define "foot"}}
 </main>
-<footer class="site"><p>{{t "ui.generated"}} {{version}} · {{if public}}{{t "ui.public"}}{{else}}{{t "ui.internal"}}{{end}}</p></footer>
+{{if not .Full}}<footer class="site"><p>{{t "ui.generated"}} {{version}} · {{if public}}{{t "ui.public"}}{{else}}{{t "ui.internal"}}{{end}}</p></footer>{{end}}
 <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true">
   <button type="button" class="lb-close" aria-label="{{t "ui.close"}}">✕ {{t "ui.close"}}</button>
   <button type="button" class="lb-prev" aria-label="{{t "ui.prev"}}">‹</button>
@@ -38,6 +46,9 @@
   <button type="button" class="lb-next" aria-label="{{t "ui.next"}}">›</button>
 </div>
 <script src="assets/app.js"></script>
+{{if eq .Nav "map"}}<script src="assets/mapbase.js"></script>
+<script src="assets/map.js"></script>
+{{end}}
 </body>
 </html>
 {{end}}

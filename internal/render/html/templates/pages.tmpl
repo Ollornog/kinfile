@@ -15,11 +15,11 @@
       <button type="button" id="zoom-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
       <button type="button" id="zoom-reset" title="{{t "ui.reset"}}" aria-label="{{t "ui.reset"}}">⟲</button>
     </span>
+    <details class="help"><summary aria-label="{{t "ui.help"}}" title="{{t "ui.help"}}">?</summary><p id="tree-help">{{t "ui.treehelp"}}</p></details>
   </div>
-  <div id="tree" class="tree" tabindex="0" aria-describedby="tree-help">
+  <div id="tree" class="tree" tabindex="0" >
     <noscript><p>{{t "ui.noscript"}}</p></noscript>
   </div>
-  <p id="tree-help" class="muted small">{{t "ui.treehelp"}}</p>
   <aside id="tree-info" class="tree-info" aria-live="polite"></aside>
 </section>
 <script type="application/json" id="kf-data">{{json .Data}}</script>
@@ -178,4 +178,29 @@
 {{define "page"}}{{template "head" .}}
 <article class="record page"><p class="muted small"><a href="pages.html">{{t "nav.pages"}}</a>{{if .Data.P.Private}} · 🔒 {{t "ui.privateev"}}{{end}}</p>
 <div class="text">{{.Data.Body}}</div></article>
+{{template "foot" .}}{{end}}
+
+{{define "map"}}{{template "head" .}}
+<section class="map-page">
+  <div class="map-tools">
+    <fieldset class="kinds"><legend class="sr">{{t "ui.mapkinds"}}</legend>
+      {{range .Data.Kinds}}<label class="kind k-{{.ID}}"><input type="checkbox" data-kind="{{.ID}}" checked> <svg class="sym" viewBox="-8 -8 16 16" aria-hidden="true"><path data-sym="{{.ID}}"/></svg> {{.Text}}</label>
+      {{end}}
+    </fieldset>
+    <span class="yearrange"><label>{{t "ui.mapyears"}} {{t "ui.mapfrom"}} <input type="number" id="map-from" inputmode="numeric" min="0" max="3000"></label>
+      <label>{{t "ui.mapto"}} <input type="number" id="map-to" inputmode="numeric" min="0" max="3000"></label></span>
+    <span class="zoom">
+      <button type="button" id="map-in" title="{{t "ui.zoomin"}}" aria-label="{{t "ui.zoomin"}}">+</button>
+      <button type="button" id="map-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
+      <button type="button" id="map-fit" title="{{t "ui.mapfit"}}" aria-label="{{t "ui.mapfit"}}">⟲</button>
+    </span>
+    <details class="help"><summary aria-label="{{t "ui.help"}}" title="{{t "ui.help"}}">?</summary><p>{{t "ui.maphelp"}}</p></details>
+    <span id="map-note" class="map-note muted small" aria-live="polite"></span>
+  </div>
+  <div id="map" class="map" tabindex="0" role="application" aria-label="{{t "nav.map"}}">
+    <noscript><p>{{t "ui.mapnoscript"}}</p></noscript>
+  </div>
+  <aside id="map-info" class="map-info" aria-live="polite" hidden></aside>
+</section>
+<script type="application/json" id="kf-map">{{json .Data}}</script>
 {{template "foot" .}}{{end}}
