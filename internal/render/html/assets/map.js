@@ -143,6 +143,8 @@
     }
     slider.min = bnd[0]; slider.max = bnd[1];
     slider.value = cur == null ? bnd[1] : cur;
+    if (yearVal) yearVal.textContent = slider.value;
+    updateBar();
     markers.forEach(function (m) {
       m.base = m.pl.e.filter(passes);
       m.shown = m.base.filter(timeOk);
@@ -259,10 +261,13 @@
     for (; i < withD.length && withD[i].d <= 1.5 * last + 2; i++) { keep.push(withD[i].m); last = withD[i].d; }
     return keep;
   }
+  var outsideN = 0;
   function outside(n) {
     var o = document.getElementById("map-outside"), b = document.getElementById("map-all");
+    outsideN = n;
     if (o) o.textContent = n ? T.mapoutside.replace("{n}", n) : "";
     if (b) b.hidden = !n;
+    updateHint();
   }
   function fitMarkers(everything) {
     var vis = markers.filter(function (m) { return m.base.length; }); // the animation does not move the view
@@ -366,7 +371,8 @@
 
   // ---------- time animation ----------
   var anim = document.getElementById("map-anim"), playB = document.getElementById("map-play"), stopB = document.getElementById("map-stop"),
-    speed = document.getElementById("map-speed"), yearEl = document.getElementById("map-year");
+    speed = document.getElementById("map-speed"), yearEl = document.getElementById("map-year"),
+    yearVal = document.getElementById("map-yearval");
   function setPlaying(on) {
     playing = on;
     playB.textContent = on ? T.mappause : T.mapplay;
@@ -396,6 +402,7 @@
   var span0 = bounds();
   if (anim && span0[1] > span0[0]) {
     anim.hidden = false;
+    document.getElementById("map-speedbox").hidden = false;
     playB.addEventListener("click", function () {
       if (playing) { setPlaying(false); return; }
       if (cur == null || cur >= bnd[1]) setYear(bnd[0]);
@@ -498,16 +505,66 @@
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && selected) select(null); });
 
-  // ---------- filters collapse on a narrow screen ----------
-  (function () {
-    var bar = document.getElementById("map-tools"), tg = document.getElementById("map-tools-toggle");
-    if (!bar || !tg || !window.matchMedia) return;
-    var mq = window.matchMedia("(max-width: 600px)");
-    function set(collapsed) { bar.classList.toggle("collapsed", collapsed); tg.setAttribute("aria-expanded", collapsed ? "false" : "true"); }
-    set(mq.matches);
-    tg.addEventListener("click", function () { set(!bar.classList.contains("collapsed")); });
-    if (mq.addEventListener) mq.addEventListener("change", function (e) { set(e.matches); });
-  })();
+  // ---------- bar: filter panel and notes as overlays, state of the bar ----------
+  // The panel is a <details>, so it works without script; here it only gains the stored state, Escape,
+  // aria-expanded and the chip with the count of active filters.
+  var chip = document.getElementById("map-chip"), opts = document.getElementById("map-opts"),
+    optsSum = document.getElementById("map-opts-sum"), hint = document.getElementById("map-hint"),
+    hintSum = document.getElementById("map-hint-sum"), KEY = "kinfile.map.filters";
+  function store(v) { try { if (v == null) return localStorage.getItem(KEY); localStorage.setItem(KEY, v); } catch (e) { /* no storage: the default stays */ } return null; }
+  function updateBar() {
+    var n = 0, off = D.kinds.some(function (k) { return !active[k.id]; });
+    if (off) n++;
+    if (from != null || to != null) n++;
+    if (waysOn) n++;
+    var c = document.getElementById("map-fcount");
+    if (c) c.textContent = n ? " (" + n + ")" : "";
+    if (chip) {
+      chip.hidden = !waysOn;
+      if (waysOn) {
+        var t = who ? T.mapchip.replace("{n}", labels[who] || "") : T.mapchipall;
+        chip.textContent = "";
+        chip.appendChild(h("span", { "class": "chip-t" }, t));
+        chip.appendChild(h("span", { "aria-hidden": "true" }, " ✕"));
+        chip.setAttribute("title", T.mapchipreset + ": " + t);
+        chip.setAttribute("aria-label", T.mapchipreset + ": " + t);
+      }
+    }
+  }
+  function updateHint() {
+    var n = D.missing + outsideN, nb = document.getElementById("map-hint-n");
+    if (!hint) return;
+    hint.hidden = !(n || document.getElementById("map-note").textContent);
+    if (nb) nb.textContent = n ? " " + n : "";
+  }
+  if (chip) chip.addEventListener("click", function () { // the chip switches the paths off and clears the person
+    waysOn = false; who = null; waysCb.checked = false; personIn.value = ""; personClear.hidden = true;
+    refresh();
+    optsSum.focus();
+  });
+  function expanded(d, sum) { sum.setAttribute("aria-expanded", d.open ? "true" : "false"); }
+  if (opts && hint) {
+    opts.open = store() === "open";
+    expanded(opts, optsSum); expanded(hint, hintSum);
+    opts.addEventListener("toggle", function () {
+      expanded(opts, optsSum);
+      store(opts.open ? "open" : "closed");
+      if (opts.open) hint.open = false;
+    });
+    hint.addEventListener("toggle", function () { expanded(hint, hintSum); if (hint.open) opts.open = false; });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      [[opts, optsSum], [hint, hintSum]].forEach(function (p) {
+        if (!p[0].open) return;
+        var inside = p[0].contains(document.activeElement);
+        p[0].open = false;
+        if (inside) p[1].focus();
+      });
+    });
+    document.addEventListener("pointerdown", function (e) { // the notes are a pop-up: a tap elsewhere closes them
+      if (hint.open && !hint.contains(e.target)) hint.open = false;
+    });
+  }
 
   // ---------- start ----------
   var note = document.getElementById("map-note");
@@ -515,6 +572,7 @@
   else if (D.missing) note.textContent = T.mapmissing.replace("{n}", D.missing);
   else note.hidden = true;
   if (!D.places.length && D.missing) note.textContent = T.mapnone + " " + T.mapmissing.replace("{n}", D.missing);
+  updateHint();
   refresh();
   fitMarkers();
   if (window.ResizeObserver) {

@@ -180,40 +180,50 @@
 <div class="text">{{.Data.Body}}</div></article>
 {{template "foot" .}}{{end}}
 
+{{define "maptools"}}
+  <span class="anim" id="map-anim" hidden>
+    <button type="button" id="map-play">{{t "ui.mapplay"}}</button>
+    <button type="button" id="map-stop" title="{{t "ui.mapstop"}}" aria-label="{{t "ui.mapstop"}}" hidden>■</button>
+    <input type="range" id="map-slider" aria-label="{{t "ui.mapyear"}}" min="0" max="0" step="1" value="0">
+    <output id="map-yearval" class="yearval" aria-hidden="true"></output>
+  </span>
+  <span class="zoom">
+    <button type="button" id="map-in" title="{{t "ui.zoomin"}}" aria-label="{{t "ui.zoomin"}}">+</button>
+    <button type="button" id="map-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
+    <button type="button" id="map-fit" title="{{t "ui.mapfit"}}" aria-label="{{t "ui.mapfit"}}">⟲</button>
+  </span>
+  <details class="opts" id="map-opts">
+    <summary id="map-opts-sum" class="button" aria-controls="map-filters">{{t "ui.mapfilters"}}<span id="map-fcount" class="fcount"></span></summary>
+    <div class="filters panel" id="map-filters">
+      <fieldset class="kinds"><legend class="sr">{{t "ui.mapkinds"}}</legend>
+        {{range .Data.Kinds}}<label class="kind k-{{.ID}}"><input type="checkbox" data-kind="{{.ID}}" checked> <svg class="sym" viewBox="-8 -8 16 16" aria-hidden="true"><path data-sym="{{.ID}}"/></svg> {{.Text}}</label>
+        {{end}}
+      </fieldset>
+      <span class="yearrange"><label>{{t "ui.mapyears"}} {{t "ui.mapfrom"}} <input type="number" id="map-from" inputmode="numeric" min="0" max="3000"></label>
+        <label>{{t "ui.mapto"}} <input type="number" id="map-to" inputmode="numeric" min="0" max="3000"></label></span>
+      <span class="speedbox" id="map-speedbox" hidden><label class="speed">{{t "ui.mapspeed"}} <select id="map-speed"><option value="1">{{t "ui.mapspeed1"}}</option><option value="2" selected>{{t "ui.mapspeed2"}}</option><option value="3">{{t "ui.mapspeed3"}}</option></select></label></span>
+      <span class="ways" id="map-ways-box" hidden>
+        <label class="ways-on"><input type="checkbox" id="map-ways"> <svg class="sym wayicon" viewBox="-10 -8 20 16" aria-hidden="true"><path d="M-9 0H6" class="wl"/><path d="M9 0L3 -4V4Z" class="wh"/></svg> {{t "ui.mapways"}}</label>
+        <label>{{t "ui.mapperson"}} <input type="search" id="map-person" list="map-people" autocomplete="off" placeholder="{{t "ui.mappersonph"}}"></label>
+        <datalist id="map-people"></datalist>
+        <button type="button" id="map-person-clear" hidden>{{t "ui.mapnoperson"}}</button>
+      </span>
+      <button type="button" id="map-all" hidden>{{t "ui.mapall"}}</button>
+      <details class="help"><summary aria-label="{{t "ui.help"}}" title="{{t "ui.help"}}">?</summary><p>{{t "ui.maphelp"}}</p></details>
+    </div>
+  </details>
+  <button type="button" id="map-chip" class="chip" hidden></button>
+  <details class="hint" id="map-hint" hidden>
+    <summary id="map-hint-sum" class="button" aria-label="{{t "ui.maphint"}}" title="{{t "ui.maphint"}}"><span class="info-i" aria-hidden="true">i</span><span id="map-hint-n" class="fcount"></span></summary>
+    <div class="panel pop" role="note">
+      <p id="map-note" class="map-note"></p>
+      <p id="map-outside" class="map-note"></p>
+    </div>
+  </details>
+{{end}}
+
 {{define "map"}}{{template "head" .}}
 <section class="map-page">
-  <div class="map-tools" id="map-tools">
-    <button type="button" id="map-tools-toggle" class="tools-toggle" aria-controls="map-filters" aria-expanded="true">{{t "ui.mapfilters"}}</button>
-    <span class="filters" id="map-filters">
-    <fieldset class="kinds"><legend class="sr">{{t "ui.mapkinds"}}</legend>
-      {{range .Data.Kinds}}<label class="kind k-{{.ID}}"><input type="checkbox" data-kind="{{.ID}}" checked> <svg class="sym" viewBox="-8 -8 16 16" aria-hidden="true"><path data-sym="{{.ID}}"/></svg> {{.Text}}</label>
-      {{end}}
-    </fieldset>
-    <span class="yearrange"><label>{{t "ui.mapyears"}} {{t "ui.mapfrom"}} <input type="number" id="map-from" inputmode="numeric" min="0" max="3000"></label>
-      <label>{{t "ui.mapto"}} <input type="number" id="map-to" inputmode="numeric" min="0" max="3000"></label></span>
-    <span class="ways" id="map-ways-box" hidden>
-      <label class="ways-on"><input type="checkbox" id="map-ways"> <svg class="sym wayicon" viewBox="-10 -8 20 16" aria-hidden="true"><path d="M-9 0H6" class="wl"/><path d="M9 0L3 -4V4Z" class="wh"/></svg> {{t "ui.mapways"}}</label>
-      <label>{{t "ui.mapperson"}} <input type="search" id="map-person" list="map-people" autocomplete="off" placeholder="{{t "ui.mappersonph"}}"></label>
-      <datalist id="map-people"></datalist>
-      <button type="button" id="map-person-clear" hidden>{{t "ui.mapnoperson"}}</button>
-    </span>
-    </span>
-    <span class="anim" id="map-anim" hidden>
-      <button type="button" id="map-play">{{t "ui.mapplay"}}</button>
-      <button type="button" id="map-stop" title="{{t "ui.mapstop"}}" aria-label="{{t "ui.mapstop"}}" hidden>■</button>
-      <input type="range" id="map-slider" aria-label="{{t "ui.mapyear"}}" min="0" max="0" step="1" value="0">
-      <label class="speed">{{t "ui.mapspeed"}} <select id="map-speed"><option value="1">{{t "ui.mapspeed1"}}</option><option value="2" selected>{{t "ui.mapspeed2"}}</option><option value="3">{{t "ui.mapspeed3"}}</option></select></label>
-    </span>
-    <span class="zoom">
-      <button type="button" id="map-in" title="{{t "ui.zoomin"}}" aria-label="{{t "ui.zoomin"}}">+</button>
-      <button type="button" id="map-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
-      <button type="button" id="map-fit" title="{{t "ui.mapfit"}}" aria-label="{{t "ui.mapfit"}}">⟲</button>
-      <button type="button" id="map-all" title="{{t "ui.mapall"}}" hidden>{{t "ui.mapall"}}</button>
-    </span>
-    <details class="help"><summary aria-label="{{t "ui.help"}}" title="{{t "ui.help"}}">?</summary><p>{{t "ui.maphelp"}}</p></details>
-    <span id="map-note" class="map-note muted small" aria-live="polite"></span>
-    <span id="map-outside" class="map-note muted small" aria-live="polite"></span>
-  </div>
   <div id="map" class="map" tabindex="0" role="application" aria-label="{{t "nav.map"}}">
     <noscript><p>{{t "ui.mapnoscript"}}</p></noscript>
     <div id="map-year" class="map-year" aria-hidden="true" hidden></div>

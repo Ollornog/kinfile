@@ -173,6 +173,15 @@ Spitze, der Weg der im Personenfeld (oder mit dem Knopf „Weg“ im Ortsfeld) g
 mit gefüllter Spitze, nichts hängt an der Farbe. Beim Abspielen erscheint ein Pfeil, wenn sein Umzug erreicht ist.
 Die öffentliche Ausgabe listet und zeichnet nur sichtbare Personen.
 
+Die Kopfleiste der Karte ist eine kompakte Zeile: Menü, Titel, Abspielen/Pause mit Jahresregler und Jahr, Zoom und
+Einpassen, ein Knopf „Filter“ mit der Zahl der aktiven Filtergruppen (Ereignisarten, Jahre, Wege) und ein
+„i“-Knopf mit den Hinweisen (Orte ohne Koordinaten, Orte außerhalb des Ausschnitts). Ereignisarten, Jahre, Tempo,
+Wege mit Personensuche und „Alle Orte zeigen“ stehen im Filterbereich, der sich über der Karte öffnet, ohne sie zu
+verschieben; er ist zunächst zu, der Zustand wird im Browser gemerkt, Escape schließt ihn (und die Hinweise). Sind
+Wege an, zeigt ein Chip „Weg: <Name> ✕“ in der Leiste das auch bei geschlossenem Bereich und schaltet sie aus.
+Bereich und Hinweise sind `<details>`-Elemente und gehen per Tastatur und Touch; auf dem Handy bricht der
+Regler in eine zweite Zeile um.
+
 kinfile bringt keine Koordinaten mit. Die Archivbetreuung führt ein Ortsverzeichnis unter `places:` in
 `kinfile.yaml`: Schlüssel ist der Ort, wie er in den Ereignissen steht, `lat` und `lon` sind Dezimalgrad,
 `aliases` weitere Schreibweisen desselben Ortes. Namen werden ohne Groß-/Kleinschreibung, Akzente und
@@ -189,7 +198,7 @@ Ortsverzeichnis hat, meldet `kinfile check` jeden davon als Hinweis (nie als Feh
 Seitenskript aus einem mitgelieferten Umriss Europas und einer groben Weltkarte (`internal/render/html/assets/mapbase.js`, erzeugt mit
 `scripts/build_mapbase.py` aus Natural Earth, gemeinfrei, vereinfacht):
 keine Kacheln, keine Anfragen, sie läuft auch von `file://`. Verschieben und Zoomen per Ziehen, Mausrad,
-Zwei-Finger-Geste, Tasten und Knöpfe. Die erste Ansicht passt auf den Hauptteil der Orte, einzelne ferne Orte schrumpfen sie nicht; ein Hinweis und der Knopf „Alle Orte zeigen“ führen zu ihnen, auf schmalen Bildschirmen sind die Filter eingeklappt. Die öffentliche Ausgabe baut die Karte aus der geschwärzten Kopie; Orte, die
+Zwei-Finger-Geste, Tasten und Knöpfe. Die erste Ansicht passt auf den Hauptteil der Orte, einzelne ferne Orte schrumpfen sie nicht; ein Hinweis und der Knopf „Alle Orte zeigen“ führen zu ihnen. Die öffentliche Ausgabe baut die Karte aus der geschwärzten Kopie; Orte, die
 nur in Ereignissen verborgener Personen vorkommen, werden weder gezeichnet noch aufgelistet.
 
 ## Prüfungen

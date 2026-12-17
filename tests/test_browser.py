@@ -81,7 +81,7 @@ async def internal_tree_and_search(b, base: str, urls: list) -> None:
         await type_into(page, "#tree-search", "gertrud brömmel")  # the married name sits in the search key, not in the label
         await page.until("document.querySelectorAll('#tree-results button').length > 0", "the search finds nobody")
         r.check("search finds a person by name", "Gertrud" in await page.js("document.querySelector('#tree-results button').textContent"))
-        await page.key("Enter")
+        await enter(page)
         await page.until("document.querySelector('#tree g.node.focus').getAttribute('data-id') === 'P0004'",
                          "the search hit does not open the person")
         label = await page.js("document.querySelector('#tree g.node.focus text').textContent")
@@ -175,7 +175,7 @@ async def internal_tree_layout(b, base: str, urls: list) -> None:
         await page.js("document.getElementById('tree-expand').click()")
         r.check("expand also shows the siblings", "P0009" in await page.js(ids))
         await page.js(f"document.querySelector(\"{tog.format('P0003', 'up')}\").focus()")
-        await page.key("Enter")
+        await enter(page)
         await page.until(f"!{ids}.includes('P0001')", "Enter on a round button does nothing")
         r.check("Enter on a round button toggles it and keeps the keyboard focus",
                 await page.js("document.activeElement.getAttribute('data-id')") == "P0003")
@@ -278,8 +278,107 @@ YEAR = "document.getElementById('map-year').hidden ? null : +document.getElement
 PLAY_IDLE = "document.getElementById('map-play').textContent === {idle!r}"
 
 
+OPTS_OPEN = "document.getElementById('map-opts').open"
+
+
+async def enter(page) -> None:
+    """Enter as typed: a key event with its character, which is what activates a focused button."""
+    for kind in ("keyDown", "keyUp"):
+        await page.cmd("Input.dispatchKeyEvent", type=kind, key="Enter", code="Enter", windowsVirtualKeyCode=13, nativeVirtualKeyCode=13,
+                       **({"text": "\r"} if kind == "keyDown" else {}))
+
+
+async def open_filters(page) -> None:
+    if not await page.js(OPTS_OPEN):
+        await click(page, "#map-opts-sum")
+        await page.until(OPTS_OPEN, "the Filter button does not open the panel")
+
+
+async def close_filters(page) -> None:
+    if await page.js(OPTS_OPEN):
+        await click(page, "#map-opts-sum")
+        await page.until(f"!{OPTS_OPEN}", "the Filter button does not close the panel")
+
+
+BAR = """(() => { const bar = document.querySelector('.topbar'), kids = [...bar.children].filter(c => c.getBoundingClientRect().height > 0 && c.getBoundingClientRect().width > 0);
+    const top = Math.min(...kids.map(c => c.getBoundingClientRect().top)), bot = Math.max(...kids.map(c => c.getBoundingClientRect().bottom));
+    const rows = new Set(kids.map(c => Math.round(c.getBoundingClientRect().top / 8)));
+    return {h: bar.getBoundingClientRect().height, content: bot - top, rows: rows.size, overflowX: document.documentElement.scrollWidth > innerWidth, n: kids.length,
+            ids: kids.map(c => c.id || c.className)}; })()"""
+
+
+async def map_bar_wide(page, ed: str) -> None:
+    """The compact one-row bar with the filters collapsed over the map."""
+    bar = await page.js(BAR)
+    r.check(f"{ed} map: the bar is a single row under 60 px", bar["h"] < 60 and bar["rows"] == 1, str(bar))
+    r.check(f"{ed} map: the filters start collapsed on a wide screen",
+            await page.js(OPTS_OPEN) is False and await page.js("!document.querySelector('#map-filters .kind').checkVisibility()")
+            and await page.js("document.getElementById('map-opts-sum').getAttribute('aria-expanded')") == "false")
+    r.check(f"{ed} map: the bar holds play, slider, year, zoom, Filter and the notes",
+            await page.js("""['map-play', 'map-slider', 'map-yearval', 'map-in', 'map-out', 'map-fit', 'map-opts-sum', 'map-hint-sum'].every(id => {
+                const b = document.getElementById(id).getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.bottom <= document.querySelector('.topbar').getBoundingClientRect().bottom + 1; })"""))
+    r.check(f"{ed} map: the year display follows the slider",
+            await page.js("document.getElementById('map-yearval').textContent === document.getElementById('map-slider').value"))
+    map_top = await page.js("document.getElementById('map').getBoundingClientRect().top")
+    await click(page, "#map-opts-sum")
+    await page.until(OPTS_OPEN, "the Filter button does not open the panel")
+    pan = await page.js("""(() => { const p = document.getElementById('map-filters').getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect();
+        return {top: p.top, h: p.height, mapTop: m.top, mapH: m.height, vw: innerWidth, right: p.right, left: p.left}; })()""")
+    r.check(f"{ed} map: the opened panel lies over the map and does not move it",
+            pan["h"] > 40 and pan["top"] >= map_top - 2 and pan["mapTop"] == map_top and pan["left"] >= 0 and pan["right"] <= pan["vw"], str(pan))
+    await page.until("document.getElementById('map-opts-sum').getAttribute('aria-expanded') === 'true'", "aria-expanded does not follow the open panel")
+    r.check(f"{ed} map: aria-expanded follows the panel", True)
+    r.check(f"{ed} map: the panel holds kinds, years, speed and the person search",
+            await page.js("""['map-from', 'map-to', 'map-speed', 'map-person'].every(id => document.getElementById(id).getBoundingClientRect().height > 0)
+                && document.querySelectorAll('#map-filters input[data-kind]').length === 5"""))
+    await page.until("localStorage.getItem('kinfile.map.filters') === 'open'", "the open state is not stored")
+    await page.open(await page.js("location.href"), ready="document.querySelectorAll('#map g.mk').length >= 1")
+    r.check(f"{ed} map: the open panel is remembered after a reload", await page.js(OPTS_OPEN) is True)
+    await page.key("Escape")
+    await page.until(f"!{OPTS_OPEN}", "Escape does not close the panel")
+    await page.until("document.getElementById('map-opts-sum').getAttribute('aria-expanded') === 'false'", "aria-expanded does not follow the closed panel")
+    r.check(f"{ed} map: Escape closes the panel and stores it", await page.js("localStorage.getItem('kinfile.map.filters')") == "closed")
+    await page.open(await page.js("location.href"), ready="document.querySelectorAll('#map g.mk').length >= 1")
+    r.check(f"{ed} map: a closed panel stays closed after a reload", await page.js(OPTS_OPEN) is False)
+    # Keyboard: the summary is reachable and Enter opens it.
+    await page.js("document.getElementById('map-opts-sum').focus()")
+    await enter(page)
+    await page.until(OPTS_OPEN, "Enter on the focused Filter button does not open the panel")
+    r.check(f"{ed} map: the Filter button works from the keyboard", True)
+    await page.key("Escape")
+    await page.until(f"!{OPTS_OPEN}", "Escape does not close the panel again")
+
+
+async def map_hint(page, ed: str) -> None:
+    """The notes (places without coordinates, places outside the view) sit behind one button."""
+    r.check(f"{ed} map: the notes button names its number",
+            await page.js("document.getElementById('map-hint-n').textContent.trim()") not in ("", "0")
+            and await page.js("document.getElementById('map-hint').hidden") is False)
+    r.check(f"{ed} map: the notes are not shown while closed",
+            await page.js("!document.getElementById('map-note').checkVisibility()"))
+    await click(page, "#map-hint-sum")
+    await page.until("document.getElementById('map-hint').open", "the notes button does not open the notes")
+    box = await page.js("""(() => { const b = document.querySelector('#map-hint .pop').getBoundingClientRect();
+        return {l: b.left, r: b.right, w: b.width, h: b.height, vw: innerWidth}; })()""")
+    r.check(f"{ed} map: the opened notes are readable and inside the window",
+            box["w"] > 100 and box["h"] > 20 and box["l"] >= 0 and box["r"] <= box["vw"], str(box))
+    await page.until("document.getElementById('map-hint-sum').getAttribute('aria-expanded') === 'true'", "aria-expanded does not follow the open notes")
+    r.check(f"{ed} map: the notes name the places without coordinates", "1 " in await page.js("document.getElementById('map-note').textContent"))
+    await page.key("Escape")
+    await page.until("!document.getElementById('map-hint').open", "Escape does not close the notes")
+    await page.js("document.getElementById('map-hint-sum').focus()")
+    await enter(page)
+    await page.until("document.getElementById('map-hint').open", "Enter on the focused notes button does not open them")
+    r.check(f"{ed} map: the notes are reachable from the keyboard", True)
+    await page.mouse("mousePressed", 5, 300, buttons=1)
+    await page.mouse("mouseReleased", 5, 300)
+    await page.until("!document.getElementById('map-hint').open", "a click elsewhere does not close the notes")
+    r.check(f"{ed} map: a click elsewhere closes the notes", True)
+
+
 async def map_animation(page, ed: str, public: bool, total: int) -> None:
     """Time animation, paths and person selection on the open map page (no filter set)."""
+    await open_filters(page)
     await set_input(page, "#map-from", "")
     await set_input(page, "#map-to", "")
     await page.until(f"{MARKERS}.length === {total}", "clearing the year range does not bring the markers back")
@@ -355,6 +454,23 @@ async def map_animation(page, ed: str, public: bool, total: int) -> None:
     await type_into(page, "#map-person", "Emil Trautwein")
     await page.until("document.querySelectorAll('#map g.way.one').length === 3", "the person selection does not draw the three moves of the test person")
     r.check(f"{ed} map: only the chosen person's moves are drawn", await page.js("document.querySelectorAll('#map g.way.all').length") == 0)
+    await close_filters(page)
+    chip = await page.js("""(() => { const c = document.getElementById('map-chip'), b = c.getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
+        return {text: c.textContent, w: b.width, inBar: b.bottom <= t.bottom + 1, count: document.getElementById('map-fcount').textContent}; })()""")
+    r.check(f"{ed} map: with a chosen person the bar shows a chip with the name, also with the panel closed",
+            "Emil Trautwein" in chip["text"] and "✕" in chip["text"] and chip["w"] > 40 and chip["inBar"], str(chip))
+    await click(page, "#map-chip")
+    await page.until("document.querySelectorAll('#map g.way').length === 0", "the chip does not switch the paths off")
+    r.check(f"{ed} map: the chip resets paths and person",
+            await page.js("document.getElementById('map-chip').hidden") is True and await page.js("document.getElementById('map-ways').checked") is False
+            and await page.js("document.getElementById('map-person').value") == "")
+    await open_filters(page)
+    await click(page, "#map-ways")
+    await page.until("document.querySelectorAll('#map g.way.all').length > 0", "the paths switch draws no arrow")
+    r.check(f"{ed} map: the chip also shows with paths on and no person",
+            await page.js("(() => { const c = document.getElementById('map-chip'); return !c.hidden && c.getBoundingClientRect().width > 0 && !c.textContent.includes('Emil'); })()"))
+    await type_into(page, "#map-person", "Emil Trautwein")
+    await page.until("document.querySelectorAll('#map g.way.one').length === 3", "the person is not chosen again after the chip")
     r.check(f"{ed} map: the chosen person's arrows are solid with a filled head",
             await page.js("""[...document.querySelectorAll('#map g.way.one')].every(g =>
                 getComputedStyle(g.querySelector('.wl')).strokeDasharray === 'none' && getComputedStyle(g.querySelector('.wh')).fill !== 'none')"""))
@@ -375,12 +491,14 @@ async def map_animation(page, ed: str, public: bool, total: int) -> None:
     await click(page, "#map-person-clear")
 
     # A click in the marker panel shows that person's path.
+    await close_filters(page)
     await click(page, "#map g.mk[aria-label^='Talheim']")
     await page.until("!document.getElementById('map-info').hidden", "the Talheim marker opens nothing")
     await click(page, "#map-info .wayb[aria-label*='Emil']")
     await page.until("document.querySelectorAll('#map g.way.one').length === 3", "the path button of the panel does not draw the path")
     r.check(f"{ed} map: the path button fills the person field", await page.js("document.getElementById('map-person').value") == "Emil Trautwein")
     await page.key("Escape")
+    await open_filters(page)
     await click(page, "#map-ways")
     r.check(f"{ed} map: switching the paths off removes them and the choice",
             await page.js("document.querySelectorAll('#map g.way').length") == 0 and await page.js("document.getElementById('map-person').value") == "")
@@ -403,8 +521,10 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
     async with page.failing(f"{ed}-map"):
         await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
         await full_window(page, "#map", f"{ed} map")
-        r.check(f"{ed} map: the filters are open on a wide screen",
-                await page.js("document.querySelector('#map-filters .kind').getBoundingClientRect().height") > 20)
+        await page.js("localStorage.clear()")
+        await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
+        await map_bar_wide(page, ed)
+        await map_hint(page, ed)
         n = await page.js(f"{MARKERS}.length")
         r.check(f"{ed} map draws {want} markers", n == want, str(n))
         inview = f"""(() => {{ const m = document.getElementById('map').getBoundingClientRect();
@@ -413,7 +533,9 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
         k_first = await page.js(WORLD_K)
         r.check(f"{ed} map: a hint names the places outside the view", "1 " in await page.js("document.getElementById('map-outside').textContent")
                 and await page.js("document.getElementById('map-all').hidden") is False)
+        await open_filters(page)
         await click(page, "#map-all")
+        await close_filters(page)
         r.check(f"{ed} map: 'show all' fits everything", await page.js(inview) == want and await page.js(WORLD_K) < k_first)
         onland = await page.js("""(() => { const lon = 151.21, lat = -33.87, W = 1000, sn = Math.sin(lat * Math.PI / 180);
             const x = (lon + 180) / 360 * W, y = (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * W;
@@ -471,10 +593,13 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
         await page.until("document.getElementById('map-info').hidden", "Escape does not close the panel")
 
         # Filters.
+        await open_filters(page)
+        r.check(f"{ed} map: no active filter shows no count", await page.js("document.getElementById('map-fcount').textContent") == "")
         total = await page.js(f"{MARKERS}.length")
         for kind in ("birth", "marriage", "death", "residence", "other"):
             await click(page, f"input[data-kind='{kind}']")
         r.check(f"{ed} map: without any event type there is no marker", await page.js(f"{MARKERS}.length") == 0)
+        r.check(f"{ed} map: the Filter button counts the active filters", "1" in await page.js("document.getElementById('map-fcount').textContent"))
         await click(page, "input[data-kind='marriage']")
         mar = await page.js(f"{MARKERS}.length")
         r.check(f"{ed} map: the event type filter narrows the markers", 0 < mar < total, f"{mar} of {total}")
@@ -488,6 +613,7 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
         await type_into(page, "#map-to", "1940")
         await page.until(f"{MARKERS}.length > 0 && {MARKERS}.length < {total}", "the year range 1940 to 1940 does not narrow the markers")
         r.check(f"{ed} map: the year range narrows the markers", True)
+        r.check(f"{ed} map: the Filter button counts the year range too", "1" in await page.js("document.getElementById('map-fcount').textContent"))
 
         await map_animation(page, ed, public, total)
 
@@ -500,13 +626,27 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
         await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
         await full_window(page, "#map", f"{ed} map on a narrow screen")
         r.check(f"{ed} map on a narrow screen: the map keeps room", await page.js("document.getElementById('map').getBoundingClientRect().height") > 480)
+        await page.js("localStorage.clear()")
+        await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
+        bar = await page.js(BAR)
+        r.check(f"{ed} map on a narrow screen: the bar takes at most two rows and nothing overflows",
+                bar["rows"] <= 2 and bar["h"] < 100 and not bar["overflowX"], str(bar))
         r.check(f"{ed} map on a narrow screen: the filters start collapsed",
-                await page.js("document.querySelector('#map-filters .kind').getBoundingClientRect().height") == 0
-                and await page.js("document.getElementById('map-tools-toggle').getAttribute('aria-expanded')") == "false")
-        await click(page, "#map-tools-toggle")
-        r.check(f"{ed} map on a narrow screen: the toggle opens the filters",
-                await page.js("document.querySelector('#map-filters .kind').getBoundingClientRect().height") > 20)
-        await click(page, "#map-tools-toggle")
+                await page.js("!document.querySelector('#map-filters .kind').checkVisibility()")
+                and await page.js("document.getElementById('map-opts-sum').getAttribute('aria-expanded')") == "false")
+        r.check(f"{ed} map on a narrow screen: Menu, zoom, Filter and the notes share the first row",
+                await page.js("""(() => { const ids = ['menu-btn', 'map-in', 'map-opts-sum', 'map-hint-sum'].map(i => document.getElementById(i).getBoundingClientRect());
+                    return ids.every(b => b.width > 0 && Math.abs(b.top - ids[0].top) < 8 && b.right <= innerWidth); })()"""))
+        await click(page, "#map-opts-sum")
+        await page.until(OPTS_OPEN, "the Filter button does not open the panel on a narrow screen")
+        pan = await page.js("""(() => { const p = document.getElementById('map-filters').getBoundingClientRect();
+            return {l: p.left, r: p.right, h: p.height, vw: innerWidth, vh: innerHeight}; })()""")
+        r.check(f"{ed} map on a narrow screen: the panel fits the window and lies over the map",
+                pan["l"] >= 0 and pan["r"] <= pan["vw"] and 40 < pan["h"] < pan["vh"], str(pan))
+        await page.key("Escape")
+        await page.until(f"!{OPTS_OPEN}", "Escape does not close the panel on a narrow screen")
+        await map_hint(page, f"{ed} narrow")
+        await page.js("localStorage.clear()")
         await open_menu(page, f"{ed} map on a narrow screen")
     await clean(page, f"{ed} map narrow")
     urls.extend(x["url"] for x in page.network.values())

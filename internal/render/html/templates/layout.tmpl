@@ -10,10 +10,11 @@
 </head>
 <body class="{{if public}}ed-public{{else}}ed-internal{{end}}{{if .Full}} full{{end}}">
 <a class="skip" href="#main">{{t "ui.skip"}}</a>
-{{if .Full}}<div class="topbar">
+{{if .Full}}<div class="topbar{{if eq .Nav "map"}} map-bar{{end}}">
   <a class="menu-btn" id="menu-btn" href="#nav" aria-controls="nav" aria-expanded="false"><span aria-hidden="true">☰</span> {{t "ui.menu"}}</a>
   <span class="topbar-title">{{.Title}}</span>
   <span class="edition">{{if public}}🌐 {{t "ui.public"}}{{else}}🔒 {{t "ui.internal"}}{{end}}</span>
+  {{if eq .Nav "map"}}{{template "maptools" .}}{{end}}
 </div>
 <div class="nav-backdrop" id="nav-backdrop"></div>{{end}}
 <header class="site" id="nav">
