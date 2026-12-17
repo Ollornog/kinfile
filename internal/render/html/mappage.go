@@ -151,7 +151,8 @@ func (s *site) mapPage() error {
 	}
 	for _, k := range []string{"ui.mapmissing", "ui.mapnone", "ui.mapempty", "ui.mapevents", "ui.mapundated",
 		"ui.zoomin", "ui.zoomout", "ui.mapfit", "ui.mapall", "ui.mapoutside", "ui.mapfilters", "ui.close",
-		"ui.mapplay", "ui.mappause", "ui.mapway", "ui.mapwayof", "ui.mapwaytitle", "ui.mapnoperson", "ui.mapyear"} {
+		"ui.mapplay", "ui.mappause", "ui.mapway", "ui.mapwayof", "ui.mapwaytitle", "ui.mapnoperson", "ui.mapyear",
+		"ui.maphint", "ui.mapchip", "ui.mapchipall", "ui.mapchipreset"} {
 		d.Text[strings.TrimPrefix(k, "ui.")] = s.t(k)
 	}
 	return s.render("map.html", "map", pageData{Title: s.t("nav.map"), Nav: "map", Data: d, Full: true})

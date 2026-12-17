@@ -484,7 +484,7 @@ func TestMapPageInternal(t *testing.T) {
 			}
 		}
 	}
-	for _, s := range []string{`href="map.html"`, `src="assets/mapbase.js"`, `src="assets/map.js"`, `class="topbar"`} {
+	for _, s := range []string{`href="map.html"`, `src="assets/mapbase.js"`, `src="assets/map.js"`, `class="topbar map-bar"`} {
 		if !strings.Contains(page, s) {
 			t.Errorf("map.html lacks %s", s)
 		}

@@ -54,6 +54,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Map: the top bar is one compact row (menu, title, Play/Pause, year slider with the year, zoom, "Filters" with
+  the number of active groups, an "i" button for the notes about places without coordinates or outside the view).
+  Event types, year range, speed, paths with the person search and "Show all places" moved into a panel that
+  opens over the map (closed at first, remembered in the browser, Escape closes it, works without script as a
+  `<details>`). A chip "Path: name" in the bar shows and resets the paths while they are on. On a phone the
+  bar is the same, the slider wraps into a second row.
+
 - Persons are named and sorted by their birth surname where one is given (genealogical custom): tree,
   lists, page titles and findings show "Gertrud Zinnober", the married name follows as "married Brömmel"
   in lists and as "Married name" on the person page. The tree details list birth name, married name,
