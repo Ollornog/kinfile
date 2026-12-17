@@ -88,7 +88,7 @@ func Build(a *model.Archive, opt Options) ([]string, error) {
 		return nil, err
 	}
 	s.mapPages()
-	steps := []func() error{s.assets, s.index, s.people, s.families, s.sources, s.timeline, s.places,
+	steps := []func() error{s.assets, s.index, s.people, s.families, s.sources, s.timeline, s.places, s.mapPage,
 		s.questions, s.findings, s.pages, s.copyFiles}
 	for _, step := range steps {
 		if err := step(); err != nil {
@@ -139,7 +139,7 @@ func (s *site) write(rel string, data []byte) error {
 }
 
 func (s *site) assets() error {
-	for _, name := range []string{"style.css", "app.js"} {
+	for _, name := range []string{"style.css", "app.js", "map.js", "mapbase.js"} {
 		b, err := embedded.ReadFile("assets/" + name)
 		if err != nil {
 			return err
@@ -417,6 +417,8 @@ type pageData struct {
 	Data   any
 	Extra  template.JS
 	Script bool
+	// Full renders the page over the whole window, without the header (the navigation opens as an overlay).
+	Full bool
 }
 
 func (s *site) render(file, tmpl string, d pageData) error {

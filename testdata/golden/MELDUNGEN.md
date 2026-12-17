@@ -2,7 +2,7 @@
 
 Erzeugt von `kinfile check`. Nicht von Hand ändern; die Dateien korrigieren und neu prüfen.
 
-**Zusammenfassung:** ❌ Fehler: 3 · ⚠️ Beleg fehlt: 8 · ℹ️ Hinweis: 9
+**Zusammenfassung:** ❌ Fehler: 3 · ⚠️ Beleg fehlt: 8 · ℹ️ Hinweis: 10
 
 ## ❌ Fehler (3)
 
@@ -38,7 +38,7 @@ Erzeugt von `kinfile check`. Nicht von Hand ändern; die Dateien korrigieren und
 - ⚠️ Taufe 20.09.1908 ohne Quelle
 - ⚠️ Pflichtereignis fehlt: Tod
 
-## ℹ️ Hinweis (9)
+## ℹ️ Hinweis (10)
 
 ### Personen
 
@@ -76,3 +76,9 @@ Erzeugt von `kinfile check`. Nicht von Hand ändern; die Dateien korrigieren und
 #### [Q0007 Sammlung von Sterbeanzeigen](<quellen/Q0007_x_sterbeanzeigen-sammlung/index.md>)
 
 - ℹ️ Quelle hat weder Dateien noch URLs
+
+### Sonstiges
+
+#### [kinfile.yaml](<kinfile.yaml>)
+
+- ℹ️ Ort "Oberheide" (2 Ereignisse) hat keine Koordinaten unter places: in kinfile.yaml und wird nicht auf der Karte gezeichnet

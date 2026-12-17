@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Map page (`map.html`, nav entry "Map"): the places of all events as markers on a bundled, simplified
+  Natural Earth outline of Europe (public domain, `scripts/build_mapbase.py`), drawn by the site script
+  without tiles or any request. Pan and zoom by drag, wheel, pinch, keys and buttons; filter by event type
+  and year range; a click on a marker lists the persons and events there with links. The public edition
+  builds the map from the redacted copy, so places of hidden persons are not drawn.
+- `places:` in `kinfile.yaml`: the gazetteer (place name to `lat`, `lon`, optional `aliases`). `kinfile check`
+  reports places of events without coordinates as a notice (`place_no_coords`) once a gazetteer exists.
+- Full-window tree and map: both pages fill the window without the header; a compact top bar has a menu
+  button that opens the navigation as an overlay (Escape or a click outside closes it). The tree's help text
+  moved into a "?" button, the details of the selected person into a panel over the tree.
+
 - Public edition: single first names, call names and one-word aliases of hidden persons are replaced in
   free text. A name shared with a visible person is kept and reported by `kinfile check`
   (`first_name_public`) unless the text plainly means the visible namesake.

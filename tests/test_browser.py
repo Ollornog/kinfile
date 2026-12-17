@@ -233,6 +233,160 @@ async def public_tree(b, base: str, urls: list) -> None:
     await page.close()
 
 
+MARKERS = "[...document.querySelectorAll('#map g.mk')].filter(g => g.getAttribute('visibility') === 'visible')"
+WORLD_K = "+document.querySelector('#map g.world').getAttribute('transform').match(/scale\\(([-\\d.e]+)\\)/)[1]"
+WORLD_XY = """(() => { const m = document.querySelector('#map g.world').getAttribute('transform').match(/translate\\(([-\\d.e]+) ([-\\d.e]+)\\)/);
+    return [+m[1], +m[2]]; })()"""
+HIDDEN_PLACES = ["Lindenau", "Ferndorf", "Hafenstadt"]
+
+
+async def full_window(page, container: str, name: str) -> None:
+    """The page fills the window: no header at rest, the content reaches the bottom edge, nothing scrolls."""
+    box = await page.js(f"""(() => {{ const c = document.querySelector({container!r}).getBoundingClientRect(),
+        h = document.querySelector('header.site'), hb = h.getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect();
+        return {{bottom: c.bottom, width: c.width, left: c.left, vh: innerHeight, vw: innerWidth, top: c.top, topbar: t.bottom,
+                 headerShown: hb.right > 0 && getComputedStyle(h).visibility !== 'hidden',
+                 scrollH: document.documentElement.scrollHeight, scrollW: document.documentElement.scrollWidth}}; }})()""")
+    r.check(f"{name}: no navigation rail at rest", box["headerShown"] is False, str(box))
+    r.check(f"{name}: the content spans the whole width", box["left"] == 0 and box["width"] == box["vw"], str(box))
+    r.check(f"{name}: the content reaches the bottom of the window", abs(box["bottom"] - box["vh"]) <= 1, str(box))
+    r.check(f"{name}: the page itself does not scroll", box["scrollH"] <= box["vh"] and box["scrollW"] <= box["vw"], str(box))
+    r.check(f"{name}: the content starts below the compact top bar", box["top"] >= box["topbar"] - 1, str(box))
+
+
+async def open_menu(page, name: str) -> None:
+    await click(page, "#menu-btn")
+    await page.until("document.body.classList.contains('nav-open')", "the menu button does not open the navigation")
+    probe = """(() => { const a = document.querySelector('header.site nav a[href="people.html"]').getBoundingClientRect();
+        return a.left >= 0 && a.right <= innerWidth && a.width > 0 && document.activeElement.closest('header.site') !== null; })()"""
+    await page.until(probe, "the opened navigation is not in view or has no focus")  # it slides in, so wait for the end
+    shown = await page.js(probe)
+    r.check(f"{name}: the menu opens the navigation as an overlay with focus inside", shown is True)
+    await page.key("Escape")
+    await page.until("!document.body.classList.contains('nav-open')", "Escape does not close the navigation")
+    r.check(f"{name}: Escape closes the navigation", await page.js("document.getElementById('menu-btn').getAttribute('aria-expanded')") == "false")
+
+
+async def map_page(b, base: str, urls: list, public: bool) -> None:
+    ed = "public" if public else "internal"
+    want = 3 if public else 6
+    page = await b.page()
+    await page.size(1280, 900)
+    async with page.failing(f"{ed}-map"):
+        await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
+        await full_window(page, "#map", f"{ed} map")
+        n = await page.js(f"{MARKERS}.length")
+        r.check(f"{ed} map draws {want} markers", n == want, str(n))
+        inside = await page.js(f"""(() => {{ const m = document.getElementById('map').getBoundingClientRect();
+            return {MARKERS}.every(g => {{ const b = g.getBoundingClientRect(); return b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom; }}); }})()""")
+        r.check(f"{ed} map fits all markers on load", inside is True)
+        note = await page.js("document.getElementById('map-note').textContent")
+        r.check(f"{ed} map says how many places lack coordinates", "1 " in note and not await page.js("document.getElementById('map-note').hidden"), note)
+        dom = await page.js("document.documentElement.outerHTML")
+        if public:
+            r.check("public map: no hidden person's place or name in the DOM",
+                    not [x for x in HIDDEN_PLACES + LIVING if x in dom], str([x for x in HIDDEN_PLACES + LIVING if x in dom]))
+        else:
+            r.check("internal map: the places of living people are drawn", all(x in dom for x in HIDDEN_PLACES))
+
+        # Zoom: buttons, wheel; fit goes back.
+        k0 = await page.js(WORLD_K)
+        await click(page, "#map-in")
+        k1 = await page.js(WORLD_K)
+        r.check(f"{ed} map: + zooms in", k1 > k0, f"{k0} -> {k1}")
+        await click(page, "#map-out")
+        r.check(f"{ed} map: - zooms out", await page.js(WORLD_K) < k1)
+        r.check(f"{ed} map: the markers keep their size while zooming",
+                await page.js("document.querySelector('#map g.mk path').getBoundingClientRect().width") < 60)
+        box = await page.js("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; })()")
+        cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+        k2 = await page.js(WORLD_K)
+        await page.cmd("Input.dispatchMouseEvent", type="mouseWheel", x=cx, y=cy, deltaX=0, deltaY=-300)
+        await page.until(f"{WORLD_K} > {k2}", "the wheel does not zoom")
+        r.check(f"{ed} map: the wheel zooms in", True)
+        # Drag on empty ground moves the map.
+        xy0 = await page.js(WORLD_XY)
+        sx, sy = box[0] + 8, box[1] + box[3] - 8
+        await page.mouse("mouseMoved", sx, sy)
+        await page.mouse("mousePressed", sx, sy, buttons=1)
+        await page.mouse("mouseMoved", sx + 60, sy - 40, buttons=1)
+        await page.mouse("mouseReleased", sx + 60, sy - 40)
+        xy1 = await page.js(WORLD_XY)
+        r.check(f"{ed} map: dragging pans", abs(xy1[0] - xy0[0] - 60) < 2 and abs(xy1[1] - xy0[1] + 40) < 2, f"{xy0} -> {xy1}")
+        await click(page, "#map-fit")
+        r.check(f"{ed} map: the fit button shows all markers again",
+                await page.js(f"""(() => {{ const m = document.getElementById('map').getBoundingClientRect();
+                return {MARKERS}.every(g => {{ const b = g.getBoundingClientRect(); return b.left >= m.left && b.right <= m.right && b.top >= m.top && b.bottom <= m.bottom; }}); }})()""") is True)
+
+        # A marker lists the persons and events with links.
+        await click(page, "#map g.mk[aria-label^='Talheim']")
+        await page.until("!document.getElementById('map-info').hidden", "a click on a marker opens nothing")
+        links = await page.js("[...document.querySelectorAll('#map-info a')].map(a => a.getAttribute('href'))")
+        r.check(f"{ed} map: the marker panel links the persons", bool(links) and all(x.endswith(".html") for x in links), str(links))
+        head = await page.js("document.querySelector('#map-info h2').textContent")
+        r.check(f"{ed} map: the panel names the place", head == "Talheim", head)
+        if public:
+            r.check("public map: the panel links no hidden person",
+                    not [x for x in links if x[:5] in ("P0006", "P0007", "P0008", "P0011", "F0003", "F0004")], str(links))
+        await page.key("Escape")
+        await page.until("document.getElementById('map-info').hidden", "Escape does not close the panel")
+
+        # Filters.
+        total = await page.js(f"{MARKERS}.length")
+        for kind in ("birth", "marriage", "death", "residence", "other"):
+            await click(page, f"input[data-kind='{kind}']")
+        r.check(f"{ed} map: without any event type there is no marker", await page.js(f"{MARKERS}.length") == 0)
+        await click(page, "input[data-kind='marriage']")
+        mar = await page.js(f"{MARKERS}.length")
+        r.check(f"{ed} map: the event type filter narrows the markers", 0 < mar < total, f"{mar} of {total}")
+        await click(page, "input[data-kind='marriage']")
+        for kind in ("birth", "marriage", "death", "residence", "other"):
+            await click(page, f"input[data-kind='{kind}']")
+        r.check(f"{ed} map: the filter can be undone", await page.js(f"{MARKERS}.length") == total)
+        await type_into(page, "#map-from", "3000")
+        await page.until(f"{MARKERS}.length === 0", "a year range after all events keeps markers")
+        await type_into(page, "#map-from", "1940")
+        await type_into(page, "#map-to", "1940")
+        await page.until(f"{MARKERS}.length > 0 && {MARKERS}.length < {total}", "the year range 1940 to 1940 does not narrow the markers")
+        r.check(f"{ed} map: the year range narrows the markers", True)
+
+        await open_menu(page, f"{ed} map")
+    await clean(page, f"{ed} map")
+    urls.extend(x["url"] for x in page.network.values())
+
+    async with page.failing(f"{ed}-map-narrow"):
+        await page.size(360, 740)
+        await page.open(base + "/map.html", ready="document.querySelectorAll('#map g.mk').length >= 1")
+        await full_window(page, "#map", f"{ed} map on a narrow screen")
+        r.check(f"{ed} map on a narrow screen: the map keeps room", await page.js("document.getElementById('map').getBoundingClientRect().height") > 300)
+        await open_menu(page, f"{ed} map on a narrow screen")
+    await clean(page, f"{ed} map narrow")
+    urls.extend(x["url"] for x in page.network.values())
+    await page.close()
+
+
+async def full_tree_and_other_pages(b, base: str, urls: list) -> None:
+    page = await b.page()
+    for w, hgt in ((1280, 900), (360, 740)):
+        await page.size(w, hgt)
+        async with page.failing(f"tree-full-{w}"):
+            await page.open(base + "/index.html", ready="document.querySelectorAll('#tree g.node').length >= 3")
+            await full_window(page, "#tree", f"tree at {w}px")
+            await open_menu(page, f"tree at {w}px")
+        await clean(page, f"tree full {w}")
+        urls.extend(x["url"] for x in page.network.values())
+    async with page.failing("other-page"):
+        await page.size(1280, 900)
+        await page.open(base + "/people.html", ready="document.querySelector('table.sortable')")
+        shown = await page.js("""(() => { const h = document.querySelector('header.site').getBoundingClientRect();
+            return h.top >= 0 && h.height > 0 && h.width === innerWidth && !document.querySelector('.topbar'); })()""")
+        r.check("other pages keep the header across the top", shown is True)
+        r.check("other pages do not load the base map", await page.js("typeof window.KF_BASE") == "undefined")
+    await clean(page, "other page")
+    urls.extend(x["url"] for x in page.network.values())
+    await page.close()
+
+
 async def main() -> None:
     work = Path(tempfile.mkdtemp(prefix="kinfile-browser-"))
     try:
@@ -243,6 +397,9 @@ async def main() -> None:
             await internal_tree_layout(b, intern.as_uri(), urls)
             await internal_lightbox(b, intern.as_uri(), urls)
             await public_tree(b, public.as_uri(), urls)
+            await full_tree_and_other_pages(b, intern.as_uri(), urls)
+            await map_page(b, intern.as_uri(), urls, False)
+            await map_page(b, public.as_uri(), urls, True)
         foreign = sorted({u for u in urls if not u.startswith(LOCAL_SCHEMES)})
         r.check("every request goes to file://, none to a foreign origin", not foreign and bool(urls), str(foreign[:3]))
     finally:

@@ -32,6 +32,14 @@ type Lint struct {
 	ForbiddenChars []string `yaml:"forbidden_chars"`
 }
 
+// Place is one entry of the gazetteer (the places: section): where a place name lies.
+type Place struct {
+	Lat *float64 `yaml:"lat"`
+	Lon *float64 `yaml:"lon"`
+	// Aliases are further spellings that mean the same place (old names, abbreviations).
+	Aliases []string `yaml:"aliases"`
+}
+
 // Config is the parsed kinfile.yaml.
 type Config struct {
 	Title          string `yaml:"title"`
@@ -48,6 +56,9 @@ type Config struct {
 	OriginalDir string `yaml:"original_dir"`
 	// DerivedDirs are folders inside a source folder with derived files (crops, edits).
 	DerivedDirs []string `yaml:"derived_dirs"`
+	// Places is the gazetteer: place name (as written in the events) to coordinates. Places without an entry are
+	// not drawn on the map page.
+	Places map[string]Place `yaml:"places"`
 }
 
 // Default returns a configuration with all defaults set.
@@ -116,6 +127,11 @@ func (c *Config) validate() error {
 		c.Dirs.Context, c.Dirs.Output, c.Dirs.Archive, c.OutputInternal, c.OutputPublic, c.ReportFile} {
 		if filepath.IsAbs(d) || d == "." || d == ".." || !filepath.IsLocal(d) {
 			return fmt.Errorf("folder or file name %q must be a plain relative name inside the archive", d)
+		}
+	}
+	for name, pl := range c.Places {
+		if pl.Lat == nil || pl.Lon == nil || *pl.Lat < -90 || *pl.Lat > 90 || *pl.Lon < -180 || *pl.Lon > 180 {
+			return fmt.Errorf("places: %q needs lat (-90..90) and lon (-180..180)", name)
 		}
 	}
 	return nil
