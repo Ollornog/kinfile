@@ -213,3 +213,37 @@ body.full .tree-info:empty { display: none; }
   .map-tools.collapsed .filters { display: none; }
   .map-tools .filters { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; flex: 1 1 100%; order: 5; }
 }
+
+/* Map: time animation, paths */
+.map-tools .anim { display: flex; flex: 1 1 22rem; align-items: center; gap: .4rem .6rem; min-width: 0; }
+.map-tools .anim[hidden], .map-tools .ways[hidden], .map-tools .anim button[hidden] { display: none; }
+.map-tools .anim input[type=range] { flex: 1 1 8rem; min-width: 6rem; }
+.map-tools .anim select { font: inherit; }
+.map-tools .ways { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
+.map-tools .ways input[type=search] { width: 11rem; font: inherit; padding: .15rem .3rem; border: 1px solid var(--line); border-radius: .3rem; background: var(--card); color: var(--fg); }
+.wayicon .wl { stroke: currentColor; stroke-width: 1.6; stroke-dasharray: 3 2; fill: none; }
+.wayicon .wh { fill: currentColor; }
+.map-year { position: absolute; left: .7rem; top: .4rem; z-index: 4; font: 800 clamp(2.2rem, 8vw, 4.5rem)/1 var(--font); font-variant-numeric: tabular-nums; color: #111; -webkit-text-stroke: .35rem #fff; paint-order: stroke fill; pointer-events: none; letter-spacing: .02em; }
+.map-year[hidden] { display: none; }
+.map .ways .way { cursor: pointer; }
+.map .way line, .map .way path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map .way .halo { stroke: #fff; stroke-width: 4.5; pointer-events: none; }
+.map .way .wl { stroke: #111; stroke-width: 1.5; pointer-events: stroke; }
+.map .way .wh { stroke: #111; stroke-width: 1.6; pointer-events: none; }
+.map .way.all .wl { stroke-dasharray: 5 3; }
+.map .way.one .halo { stroke-width: 6.5; }
+.map .way.one .wl { stroke-width: 2.8; }
+.map .way.one .wh { fill: #111; stroke-width: 1.2; }
+.mk .ring { fill: none; stroke: #111; stroke-width: 2; stroke-dasharray: 3 2; pointer-events: none; }
+.mk.hot path { stroke-width: 3; }
+.mk.pop path { animation: kf-pop .7s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes kf-pop { from { transform: scale(2.2); } to { transform: scale(1); } }
+.map-info .wayb { margin-left: .2rem; padding: 0 .35rem; font-size: .8rem; }
+@media (prefers-reduced-motion: reduce) { .mk.pop path { animation: none; } }
+@media (prefers-color-scheme: dark) {
+  .map-year { color: #f3f3f3; -webkit-text-stroke-color: #000; }
+  .map .way .halo { stroke: #0b1218; }
+  .map .way .wl, .map .way .wh { stroke: #f3f3f3; }
+  .map .way.one .wh { fill: #f3f3f3; }
+  .mk .ring { stroke: #f3f3f3; }
+}

@@ -267,6 +267,134 @@ async def open_menu(page, name: str) -> None:
     r.check(f"{name}: Escape closes the navigation", await page.js("document.getElementById('menu-btn').getAttribute('aria-expanded')") == "false")
 
 
+async def set_input(page, selector: str, value: str) -> None:
+    """Set a field and fire the input event, as typing would (also for the range slider)."""
+    await page.js(f"""(() => {{ const e = document.querySelector({selector!r}); e.value = {value!r};
+        e.dispatchEvent(new Event('input', {{bubbles: true}})); }})()""")
+
+
+WAYS = "[...document.querySelectorAll('#map g.way')].filter(g => g.getAttribute('visibility') === 'visible')"
+YEAR = "document.getElementById('map-year').hidden ? null : +document.getElementById('map-year').textContent"
+PLAY_IDLE = "document.getElementById('map-play').textContent === {idle!r}"
+
+
+async def map_animation(page, ed: str, public: bool, total: int) -> None:
+    """Time animation, paths and person selection on the open map page (no filter set)."""
+    await set_input(page, "#map-from", "")
+    await set_input(page, "#map-to", "")
+    await page.until(f"{MARKERS}.length === {total}", "clearing the year range does not bring the markers back")
+    r.check(f"{ed} map: the animation controls are shown", await page.js("!document.getElementById('map-anim').hidden"))
+    lo, hi = await page.js("[+document.getElementById('map-slider').min, +document.getElementById('map-slider').max]")
+    r.check(f"{ed} map: the slider spans the years of the events", lo < hi and lo < 1900 and hi > 2000, f"{lo}..{hi}")
+    r.check(f"{ed} map: no animation at rest, the year display is hidden", await page.js(YEAR) is None)
+
+    # Scrubbing: markers appear as the year reaches their first event and stay.
+    counts = []
+    for y in (lo, 1930, 1960, hi):
+        await set_input(page, "#map-slider", str(y))
+        await page.until(f"{YEAR} === {y}", "the year display does not follow the slider")
+        counts.append(await page.js(f"{MARKERS}.length"))
+    r.check(f"{ed} map: markers appear with the years and stay", counts == sorted(counts) and counts[0] < counts[-1] == total, str(counts))
+    r.check(f"{ed} map: the first year shows only the earliest places", counts[0] >= 1)
+
+    # Play from a late year to the end; a pause in the middle stops the clock.
+    idle = await page.js("document.getElementById('map-play').textContent")
+    await page.js("(() => { const s = document.getElementById('map-speed'); s.value = '3'; s.dispatchEvent(new Event('change')); })()")
+    await set_input(page, "#map-slider", str(hi - 60))
+    await click(page, "#map-play")
+    r.check(f"{ed} map: Play turns into Pause", await page.js("document.getElementById('map-play').textContent") != idle)
+    await page.until(f"{YEAR} > {hi - 60}", "Play does not advance the year")
+    await click(page, "#map-play")
+    frozen = await page.js(YEAR)
+    r.check(f"{ed} map: Pause stops the year", await page.js(PLAY_IDLE.format(idle=idle)) is True and frozen < hi)
+    await click(page, "#map-play")
+    await page.until(f"{YEAR} === {hi} && " + PLAY_IDLE.format(idle=idle), "Play does not run to the last year")
+    r.check(f"{ed} map: at the end everything is shown", await page.js(f"{MARKERS}.length") == total)
+    # Play from the end starts over at the first year.
+    await click(page, "#map-play")
+    await page.until(f"{YEAR} < {hi}", "Play at the end does not start over")
+    await click(page, "#map-play")
+    r.check(f"{ed} map: a new run starts at the first year", await page.js(YEAR) < 1950)
+    await click(page, "#map-stop")
+    r.check(f"{ed} map: Stop shows everything again", await page.js(YEAR) is None and await page.js(f"{MARKERS}.length") == total)
+
+    # Reduced motion: Play jumps from event year to event year, nothing animates.
+    await page.cmd("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+    await page.js("(() => { window.__years = []; new MutationObserver(() => window.__years.push(+document.getElementById('map-year').textContent))"
+                  ".observe(document.getElementById('map-year'), {childList: true, characterData: true, subtree: true}); })()")
+    await set_input(page, "#map-slider", str(hi - 60))
+    await page.js("window.__years = []")
+    await click(page, "#map-play")
+    await page.until(f"{YEAR} === {hi} && " + PLAY_IDLE.format(idle=idle), "Play with reduced motion does not finish")
+    years = await page.js("window.__years")
+    r.check(f"{ed} map: with reduced motion Play jumps between event years", 1 < len(years) < 20 and
+            all(b - a > 1 for a, b in zip(years[1:], years[2:])), str(years))
+    r.check(f"{ed} map: with reduced motion the markers do not pop",
+            await page.js("getComputedStyle(document.querySelector('#map g.mk path')).animationName") == "none")
+    await page.cmd("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "no-preference"}])
+    await click(page, "#map-stop")
+
+    # Paths: off by default, arrows appear with the switch, dashed for everyone.
+    r.check(f"{ed} map: paths are off by default", await page.js("document.getElementById('map-ways').checked") is False
+            and await page.js("document.querySelectorAll('#map g.way').length") == 0)
+    await click(page, "#map-ways")
+    await page.until("document.querySelectorAll('#map g.way').length > 0", "the paths switch draws no arrow")
+    r.check(f"{ed} map: arrows for everyone are dashed with an open head",
+            await page.js("""[...document.querySelectorAll('#map g.way.all')].every(g =>
+                getComputedStyle(g.querySelector('.wl')).strokeDasharray !== 'none' && getComputedStyle(g.querySelector('.wh')).fill === 'none')"""))
+    r.check(f"{ed} map: every arrow has a title naming the person and the move",
+            await page.js("[...document.querySelectorAll('#map g.way title')].every(t => t.textContent.includes(' (') && t.textContent.includes(':'))"))
+    # Through the animation an arrow shows only once the move is reached.
+    await set_input(page, "#map-slider", str(lo))
+    await page.until(f"{YEAR} === {lo} && document.querySelectorAll('#map g.way').length === 0", "arrows show before any move is reached")
+    await set_input(page, "#map-slider", str(hi))
+    await page.until("document.querySelectorAll('#map g.way').length > 0", "no arrow at the last year")
+    await click(page, "#map-stop")
+
+    # One person: solid, thick, filled head; the moves appear with the years.
+    await type_into(page, "#map-person", "Emil Trautwein")
+    await page.until("document.querySelectorAll('#map g.way.one').length === 3", "the person selection does not draw the three moves of the test person")
+    r.check(f"{ed} map: only the chosen person's moves are drawn", await page.js("document.querySelectorAll('#map g.way.all').length") == 0)
+    r.check(f"{ed} map: the chosen person's arrows are solid with a filled head",
+            await page.js("""[...document.querySelectorAll('#map g.way.one')].every(g =>
+                getComputedStyle(g.querySelector('.wl')).strokeDasharray === 'none' && getComputedStyle(g.querySelector('.wh')).fill !== 'none')"""))
+    for y, n in ((1919, 0), (1920, 1), (1925, 2), (1944, 3)):
+        await set_input(page, "#map-slider", str(y))
+        await page.until(f"{YEAR} === {y} && document.querySelectorAll('#map g.way.one').length === {n}", f"the moves up to {y} are not {n}")
+    await click(page, "#map-stop")
+    r.check(f"{ed} map: the clear button appears with a chosen person", await page.js("!document.getElementById('map-person-clear').hidden"))
+    await click(page, "#map-person-clear")
+    await page.until("document.querySelectorAll('#map g.way.one').length === 0 && document.querySelectorAll('#map g.way.all').length > 0", "clearing the person does not return to all paths")
+    # The kind filter reaches the paths: without residence moves (and others) the test person has fewer.
+    await type_into(page, "#map-person", "Emil Trautwein")
+    await page.until("document.querySelectorAll('#map g.way.one').length === 3", "the person is not chosen again")
+    await click(page, "input[data-kind='other']")
+    await page.until("document.querySelectorAll('#map g.way.one').length === 2", "a filtered kind still counts in the paths")
+    await click(page, "input[data-kind='other']")
+    await page.until("document.querySelectorAll('#map g.way.one').length === 3", "the paths do not return with the kind")
+    await click(page, "#map-person-clear")
+
+    # A click in the marker panel shows that person's path.
+    await click(page, "#map g.mk[aria-label^='Talheim']")
+    await page.until("!document.getElementById('map-info').hidden", "the Talheim marker opens nothing")
+    await click(page, "#map-info .wayb[aria-label*='Emil']")
+    await page.until("document.querySelectorAll('#map g.way.one').length === 3", "the path button of the panel does not draw the path")
+    r.check(f"{ed} map: the path button fills the person field", await page.js("document.getElementById('map-person').value") == "Emil Trautwein")
+    await page.key("Escape")
+    await click(page, "#map-ways")
+    r.check(f"{ed} map: switching the paths off removes them and the choice",
+            await page.js("document.querySelectorAll('#map g.way').length") == 0 and await page.js("document.getElementById('map-person').value") == "")
+    # The person list names visible persons only.
+    opts = await page.js("[...document.querySelectorAll('#map-people option')].map(o => o.value)")
+    r.check(f"{ed} map: the person list is not empty", len(opts) >= 3 and "Emil Trautwein" in opts, str(opts))
+    if public:
+        r.check("public map: no hidden person in the person list or the paths",
+                not [x for x in LIVING if any(x in o for o in opts)], str(opts))
+        r.check("public map: the person of a hidden partnership has no path", not any("Klaus" in o for o in opts), str(opts))
+    else:
+        r.check("internal map: the person of a hidden partnership has a path", any("Klaus" in o for o in opts), str(opts))
+
+
 async def map_page(b, base: str, urls: list, public: bool) -> None:
     ed = "public" if public else "internal"
     want = 4 if public else 7
@@ -360,6 +488,8 @@ async def map_page(b, base: str, urls: list, public: bool) -> None:
         await type_into(page, "#map-to", "1940")
         await page.until(f"{MARKERS}.length > 0 && {MARKERS}.length < {total}", "the year range 1940 to 1940 does not narrow the markers")
         r.check(f"{ed} map: the year range narrows the markers", True)
+
+        await map_animation(page, ed, public, total)
 
         await open_menu(page, f"{ed} map")
     await clean(page, f"{ed} map")

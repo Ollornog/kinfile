@@ -156,6 +156,18 @@ Escape or a click outside. The map has markers per place (shape and colour tell 
 number counts the events), a filter by event type and by year range, and a panel that lists the persons and
 events of the clicked place with links to their pages.
 
+Every event with a place is a station of the map, whatever its type (birth, baptism, residence, occupation,
+education, military, emigration, immigration, religion, death, burial, family events, other); the filter groups
+them. **Play** runs the year from the earliest to the latest event: a marker appears when its first event is
+reached and stays, the latest decade is ringed and new events pop out once; the year is shown large in the
+corner, the slider scrubs, three speeds. Undated events show at the end or after "Stop". Nothing starts on its
+own, and with `prefers-reduced-motion` Play jumps from event year to event year without effects. **Show paths**
+(off by default) draws an arrow for every move of a person: consecutive dated events at different places, sorted
+by date, a stay at the same place counts once; a family event (marriage) counts for both partners. Paths of
+everyone are dashed with an open arrow head, the path of the person chosen in the person field (or with the
+"Path" button in a marker panel) is solid, thicker, with a filled head, so nothing depends on colour. During
+Play an arrow appears when its move is reached. The public edition lists and draws only visible persons.
+
 kinfile has no coordinates of its own. The archive owner keeps a gazetteer under `places:` in `kinfile.yaml`:
 the key is the place as written in the events, `lat` and `lon` are decimal degrees, `aliases` are further
 spellings of the same place. Names are compared without case, accents and punctuation (`Köln` = `koeln`).

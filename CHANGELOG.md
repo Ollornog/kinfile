@@ -8,6 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Map: time animation (Play/Pause, year slider, three speeds, large year in the corner). Markers appear when
+  their first event is reached and stay; the latest decade is ringed, new events pop out once. Undated events
+  show at the end or after "Stop". No autoplay; with `prefers-reduced-motion` Play steps from event year to
+  event year without effects. Event type and year range filters apply.
+- Map: optional paths ("Show paths", off by default): one arrow per move of a person between consecutive dated
+  events at different places, with a person selection (search field and list) and a "Path" button in the
+  marker panel. Paths of everyone are dashed with an open head, the chosen person's path is solid with a filled
+  head (not told by colour alone). During Play an arrow appears when its move is reached. A family event counts
+  for both partners; hidden persons are neither listed nor drawn in the public edition.
+- Map data: events carry the persons they belong to (`p`) and a sort key (`o`); every event type with a place is
+  a station (tests cover all types).
+
 - Map: a coarse Natural Earth world outline (1:110m, public domain) around the detailed outline of Europe, so
   far-away places sit on land. The first view fits the main cluster (nearest places to the median until they hold
   80 % of the events); a hint names how many places lie outside, and "Show all places" fits everything.

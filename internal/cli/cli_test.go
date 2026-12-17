@@ -421,13 +421,19 @@ func mapJSON(t *testing.T, dir string) (data struct {
 		Lat    float64 `json:"lat"`
 		Lon    float64 `json:"lon"`
 		Events []struct {
-			K string `json:"k"`
-			Y int    `json:"y"`
-			L string `json:"l"`
-			W string `json:"w"`
-			U string `json:"u"`
+			K string   `json:"k"`
+			Y int      `json:"y"`
+			L string   `json:"l"`
+			W string   `json:"w"`
+			U string   `json:"u"`
+			O int      `json:"o"`
+			P []string `json:"p"`
 		} `json:"e"`
 	} `json:"places"`
+	People []struct {
+		ID string `json:"id"`
+		N  string `json:"n"`
+	} `json:"people"`
 	Missing int `json:"missing"`
 }, page string) {
 	t.Helper()
@@ -528,4 +534,117 @@ func TestMapPagePublicHidesHiddenPlaces(t *testing.T) {
 		t.Errorf("missing count in the public edition: %d", d.Missing)
 	}
 	assertSelfContained(t, out, true)
+}
+
+// mapPeopleIDs lists the persons of the path selection and, per person, the places of their dated events.
+func mapPeopleIDs(t *testing.T, dir string) (selection []string, linked map[string]bool) {
+	t.Helper()
+	d, _ := mapJSON(t, dir)
+	linked = map[string]bool{}
+	for _, p := range d.People {
+		selection = append(selection, p.ID)
+	}
+	for _, pl := range d.Places {
+		for _, e := range pl.Events {
+			for _, id := range e.P {
+				linked[id+"@"+pl.N] = true
+			}
+		}
+	}
+	sort.Strings(selection)
+	return selection, linked
+}
+
+// The paths need to know who an event belongs to: a person event to the person, a family event to both partners;
+// only persons with dated events at two places can have a path. Every event type with a place lands on the map.
+func TestMapPagePeopleAndPaths(t *testing.T) {
+	dir := copyTestdata(t)
+	if code, out := run(t, "build", dir); code != 0 {
+		t.Fatal(out)
+	}
+	d, _ := mapJSON(t, filepath.Join(dir, "ausgabe", "intern"))
+	sel, linked := mapPeopleIDs(t, filepath.Join(dir, "ausgabe", "intern"))
+	for _, want := range []string{"P0003", "P0004", "P0010"} {
+		if !contains(sel, want) {
+			t.Errorf("the selection lacks %s: %v", want, sel)
+		}
+	}
+	if contains(sel, "P0001") || contains(sel, "P0009") {
+		t.Errorf("persons with a single place have no path: %v", sel)
+	}
+	// An event names only persons of the selection (the others have no path, the page needs no ID of them).
+	for k := range linked {
+		if id := strings.SplitN(k, "@", 2)[0]; !contains(sel, id) {
+			t.Errorf("event linked to %s, who is not in the selection", id)
+		}
+	}
+	// F0002 (marriage at Talheim) belongs to both partners.
+	if !linked["P0003@Talheim"] || !linked["P0004@Talheim"] {
+		t.Errorf("the marriage at Talheim is not linked to both partners: %v", linked)
+	}
+	// All event types of P0010 with a place are on the map: birth, baptism, residence, occupation, death.
+	kinds := map[string]bool{}
+	for _, pl := range d.Places {
+		for _, e := range pl.Events {
+			if e.U == "P0010.html" {
+				kinds[e.K+"@"+pl.N] = true
+				if e.O == 0 {
+					t.Errorf("a dated event has no sort key: %+v", e)
+				}
+			}
+		}
+	}
+	for _, want := range []string{"birth@Talheim", "residence@Fernhafen", "other@Kleinweiler"} {
+		if !kinds[want] {
+			t.Errorf("P0010 lacks %s: %v", want, kinds)
+		}
+	}
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// Hidden persons are neither selectable nor part of a path in the public edition, and a family event keeps only
+// its visible partners.
+func TestMapPagePublicHidesHiddenPeople(t *testing.T) {
+	dir := copyTestdata(t)
+	if code, out := run(t, "build", dir, "--public"); code != 0 {
+		t.Fatal(out)
+	}
+	out := filepath.Join(dir, "ausgabe", "oeffentlich")
+	d, page := mapJSON(t, out)
+	sel, linked := mapPeopleIDs(t, out)
+	if len(sel) == 0 {
+		t.Fatal("the public map has no selectable person")
+	}
+	for _, p := range d.People {
+		if strings.Contains(p.N, "Hannelore") || strings.Contains(p.N, "Jasper") || strings.Contains(p.N, "Wiebke") || strings.Contains(p.N, "Mareike") {
+			t.Errorf("hidden person in the selection: %+v", p)
+		}
+	}
+	for _, hidden := range []string{"P0006", "P0007", "P0008", "P0011"} {
+		if contains(sel, hidden) || strings.Contains(page, `"`+hidden+`"`) {
+			t.Errorf("public map mentions %s", hidden)
+		}
+		for k := range linked {
+			if strings.HasPrefix(k, hidden) {
+				t.Errorf("public map links an event to %s", hidden)
+			}
+		}
+	}
+	// P0005 has a path only through the marriage F0003 with a hidden partner: the internal edition has it,
+	// the public one has neither the family event nor the path.
+	if code, o := run(t, "build", dir); code != 0 {
+		t.Fatal(o)
+	}
+	isel, _ := mapPeopleIDs(t, filepath.Join(dir, "ausgabe", "intern"))
+	if !contains(isel, "P0005") || contains(sel, "P0005") {
+		t.Errorf("P0005 internal %v, public %v", isel, sel)
+	}
 }
