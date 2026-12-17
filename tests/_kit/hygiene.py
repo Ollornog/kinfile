@@ -2590,7 +2590,8 @@ def pruefe_belegstellen_eng(root: str, dateien: list[str],
 # Kit modules that only come into the repo on request — module -> with what. If such a module is missing, that is no finding.
 OPTIONALE_MODULE: dict[str, str] = {"golang": "repokit sync --go (0.38.0)",
                                      "rust": "repokit sync --rust (0.49.0)",
-                                     "node": "repokit sync --node (0.49.0)"}
+                                     "node": "repokit sync --node (0.49.0)",
+                                     "browser": "repokit sync --browser (0.101.0)"}
 
 AUSGELIEFERTE_PRUEFUNGEN: list[tuple[str, str]] = [
     ("manifest", "pruefe"),
