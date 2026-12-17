@@ -173,10 +173,10 @@ places:
 
 Ein Ort ohne Eintrag wird nicht gezeichnet; die Seite sagt, wie viele Orte fehlen, und sobald das Archiv ein
 Ortsverzeichnis hat, meldet `kinfile check` jeden davon als Hinweis (nie als Fehler). Die Karte zeichnet das
-Seitenskript aus einem mitgelieferten Umriss Europas (`internal/render/html/assets/mapbase.js`, erzeugt mit
+Seitenskript aus einem mitgelieferten Umriss Europas und einer groben Weltkarte (`internal/render/html/assets/mapbase.js`, erzeugt mit
 `scripts/build_mapbase.py` aus Natural Earth, gemeinfrei, vereinfacht):
 keine Kacheln, keine Anfragen, sie läuft auch von `file://`. Verschieben und Zoomen per Ziehen, Mausrad,
-Zwei-Finger-Geste, Tasten und Knöpfe. Die öffentliche Ausgabe baut die Karte aus der geschwärzten Kopie; Orte, die
+Zwei-Finger-Geste, Tasten und Knöpfe. Die erste Ansicht passt auf den Hauptteil der Orte, einzelne ferne Orte schrumpfen sie nicht; ein Hinweis und der Knopf „Alle Orte zeigen“ führen zu ihnen, auf schmalen Bildschirmen sind die Filter eingeklappt. Die öffentliche Ausgabe baut die Karte aus der geschwärzten Kopie; Orte, die
 nur in Ereignissen verborgener Personen vorkommen, werden weder gezeichnet noch aufgelistet.
 
 ## Prüfungen

@@ -24,3 +24,4 @@ places:
   Lindenau: {lat: 51.32, lon: 12.30}
   Ferndorf: {lat: 50.90, lon: 8.00}
   Hafenstadt: {lat: 53.55, lon: 9.99}
+  Fernhafen: {lat: -33.87, lon: 151.21}  # far away on purpose: the initial map view must not zoom out to it

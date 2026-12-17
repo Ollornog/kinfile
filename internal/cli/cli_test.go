@@ -456,7 +456,7 @@ func TestMapPageInternal(t *testing.T) {
 	for _, p := range d.Places {
 		got[p.N] = len(p.Events)
 	}
-	for _, want := range []string{"Kleinweiler", "Neustadt am Fluss", "Talheim", "Lindenau", "Ferndorf", "Hafenstadt"} {
+	for _, want := range []string{"Kleinweiler", "Neustadt am Fluss", "Talheim", "Fernhafen", "Lindenau", "Ferndorf", "Hafenstadt"} {
 		if got[want] == 0 {
 			t.Errorf("internal map lacks %s: %v", want, got)
 		}
@@ -516,7 +516,7 @@ func TestMapPagePublicHidesHiddenPlaces(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	if strings.Join(names, ",") != "Kleinweiler,Neustadt am Fluss,Talheim" {
+	if strings.Join(names, ",") != "Fernhafen,Kleinweiler,Neustadt am Fluss,Talheim" {
 		t.Errorf("public map places: %v", names)
 	}
 	for _, s := range []string{"Lindenau", "Ferndorf", "Hafenstadt", "50.9", "53.55", "12.3"} {

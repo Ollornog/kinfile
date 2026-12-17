@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Map: a coarse Natural Earth world outline (1:110m, public domain) around the detailed outline of Europe, so
+  far-away places sit on land. The first view fits the main cluster (nearest places to the median until they hold
+  80 % of the events); a hint names how many places lie outside, and "Show all places" fits everything.
+- Map: on a narrow screen (up to 600 px) the filters are collapsed behind a "Filters" button.
+
 - Map page (`map.html`, nav entry "Map"): the places of all events as markers on a bundled, simplified
   Natural Earth outline of Europe (public domain, `scripts/build_mapbase.py`), drawn by the site script
   without tiles or any request. Pan and zoom by drag, wheel, pinch, keys and buttons; filter by event type

@@ -107,7 +107,7 @@ func (s *site) mapPage() error {
 		d.Kinds = append(d.Kinds, mapKindText{ID: k, Text: s.t("ui.mapkind." + k)})
 	}
 	for _, k := range []string{"ui.mapmissing", "ui.mapnone", "ui.mapempty", "ui.mapevents", "ui.mapundated",
-		"ui.zoomin", "ui.zoomout", "ui.mapfit", "ui.close"} {
+		"ui.zoomin", "ui.zoomout", "ui.mapfit", "ui.mapall", "ui.mapoutside", "ui.mapfilters", "ui.close"} {
 		d.Text[strings.TrimPrefix(k, "ui.")] = s.t(k)
 	}
 	return s.render("map.html", "map", pageData{Title: s.t("nav.map"), Nav: "map", Data: d, Full: true})

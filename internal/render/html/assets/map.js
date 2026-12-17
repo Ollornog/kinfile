@@ -62,6 +62,10 @@
   // ---------- svg scene ----------
   var svg = el("svg");
   var world = el("g", { "class": "world" });
+  if (BASE.world && BASE.world.length) {
+    world.appendChild(el("path", { "class": "world-land", d: pathOf(BASE.world, true) }));
+    world.appendChild(el("path", { "class": "sea", d: pathOf([[-12, 34, 36, 34, 36, 62, -12, 62]], true) }));
+  }
   [["land", true, "land"], ["lakes", true, "lake"], ["regions", false, "region"], ["countries", false, "country"]].forEach(function (s) {
     if (BASE[s[0]] && BASE[s[0]].length) world.appendChild(el("path", { "class": s[2], d: pathOf(BASE[s[0]], s[1]) }));
   });
@@ -131,9 +135,37 @@
     view.y = s[1] / 2 - view.k * (y0 + y1) / 2;
     place();
   }
-  function fitMarkers() {
+  // The main cluster: markers nearest to the weighted median until they hold 80 % of the events, plus any that
+  // follow without a gap; far-away outliers stay out of the first view.
+  function median(list) { // [value, weight] pairs
+    list.sort(function (a, b) { return a[0] - b[0]; });
+    var total = list.reduce(function (n, x) { return n + x[1]; }, 0), acc = 0;
+    for (var i = 0; i < list.length; i++) { acc += list[i][1]; if (acc * 2 >= total) return list[i][0]; }
+    return 0;
+  }
+  function cluster(vis) {
+    var mlon = median(vis.map(function (m) { return [m.pl.lon, m.shown.length]; }));
+    var mlat = median(vis.map(function (m) { return [m.pl.lat, m.shown.length]; }));
+    var withD = vis.map(function (m) {
+      var dx = (m.pl.lon - mlon) * Math.cos(mlat * Math.PI / 180), dy = m.pl.lat - mlat;
+      return { m: m, d: Math.hypot(dx, dy) };
+    }).sort(function (a, b) { return a.d - b.d; });
+    var total = vis.reduce(function (n, m) { return n + m.shown.length; }, 0), acc = 0, keep = [], last = 0, i = 0;
+    for (; i < withD.length && acc < 0.8 * total; i++) { acc += withD[i].m.shown.length; keep.push(withD[i].m); last = withD[i].d; }
+    for (; i < withD.length && withD[i].d <= 1.5 * last + 2; i++) { keep.push(withD[i].m); last = withD[i].d; }
+    return keep;
+  }
+  function outside(n) {
+    var o = document.getElementById("map-outside"), b = document.getElementById("map-all");
+    if (o) o.textContent = n ? T.mapoutside.replace("{n}", n) : "";
+    if (b) b.hidden = !n;
+  }
+  function fitMarkers(everything) {
     var vis = markers.filter(function (m) { return m.shown.length; });
     if (!vis.length) vis = markers;
+    var inner = everything === true || vis.length < 3 ? vis : cluster(vis);
+    outside(vis.length - inner.length);
+    vis = inner;
     if (!vis.length) { fitBox(mx(5), my(55.5), mx(16), my(46), 10); return; }
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     vis.forEach(function (m) {
@@ -213,7 +245,8 @@
   function btn(id, fn) { var b = document.getElementById(id); if (b) b.addEventListener("click", fn); }
   btn("map-in", function () { var s = size(); zoomAt(1.5, s[0] / 2, s[1] / 2); });
   btn("map-out", function () { var s = size(); zoomAt(1 / 1.5, s[0] / 2, s[1] / 2); });
-  btn("map-fit", fitMarkers);
+  btn("map-fit", function () { fitMarkers(false); });
+  btn("map-all", function () { fitMarkers(true); });
 
   // ---------- filters ----------
   document.querySelectorAll("input[data-kind]").forEach(function (c) {
@@ -257,6 +290,17 @@
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && selected) select(null); });
 
+  // ---------- filters collapse on a narrow screen ----------
+  (function () {
+    var bar = document.getElementById("map-tools"), tg = document.getElementById("map-tools-toggle");
+    if (!bar || !tg || !window.matchMedia) return;
+    var mq = window.matchMedia("(max-width: 600px)");
+    function set(collapsed) { bar.classList.toggle("collapsed", collapsed); tg.setAttribute("aria-expanded", collapsed ? "false" : "true"); }
+    set(mq.matches);
+    tg.addEventListener("click", function () { set(!bar.classList.contains("collapsed")); });
+    if (mq.addEventListener) mq.addEventListener("change", function (e) { set(e.matches); });
+  })();
+
   // ---------- start ----------
   var note = document.getElementById("map-note");
   if (!D.places.length) note.textContent = T.mapnone;
@@ -270,5 +314,4 @@
     new ResizeObserver(function () { if (first) { first = false; return; } place(); }).observe(host);
   }
   window.addEventListener("resize", function () { place(); });
-  window.kfMap = { fit: fitMarkers };
 })();
