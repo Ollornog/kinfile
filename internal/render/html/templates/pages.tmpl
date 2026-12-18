@@ -15,7 +15,15 @@
       <button type="button" id="zoom-out" title="{{t "ui.zoomout"}}" aria-label="{{t "ui.zoomout"}}">−</button>
       <button type="button" id="zoom-reset" title="{{t "ui.reset"}}" aria-label="{{t "ui.reset"}}">⟲</button>
     </span>
-    <details class="help"><summary aria-label="{{t "ui.help"}}" title="{{t "ui.help"}}">?</summary><p id="tree-help">{{t "ui.treehelp"}}</p></details>
+    <details class="help"><summary aria-label="{{t "ui.help"}}" title="{{t "ui.help"}}">?</summary><div class="help-pop"><p id="tree-help">{{t "ui.treehelp"}}</p>
+      <strong>{{t "ui.legend"}}</strong>
+      <ul class="tree-legend" id="tree-legend">
+        <li><svg viewBox="0 0 50 10" aria-hidden="true"><line x1="0" y1="5" x2="50" y2="5"></line></svg><span class="sym">⚭</span> {{t "ft.marriage"}}</li>
+        <li><svg viewBox="0 0 50 10" aria-hidden="true"><line x1="0" y1="5" x2="50" y2="5"></line></svg><span class="sym">⚯</span> {{t "ft.partnership"}}</li>
+        <li><svg viewBox="0 0 50 10" aria-hidden="true"><line x1="0" y1="5" x2="50" y2="5" class="dash7"></line></svg><span class="sym">?</span> {{t "ft.unknown"}} · {{t "ui.implicitcouple"}}</li>
+        <li><svg viewBox="0 0 50 10" aria-hidden="true"><line x1="0" y1="5" x2="50" y2="5" class="dash"></line></svg> {{t "ui.lgnonbio"}}</li>
+        <li><svg viewBox="0 0 50 10" aria-hidden="true"><line x1="0" y1="5" x2="50" y2="5" class="dot"></line></svg> {{t "ui.lghypothesis"}}</li>
+      </ul></div></details>
   </div>
   <div id="tree" class="tree" tabindex="0" >
     <noscript><p>{{t "ui.noscript"}}</p></noscript>

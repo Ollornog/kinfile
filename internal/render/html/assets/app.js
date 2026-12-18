@@ -126,21 +126,65 @@
   var ids = Object.keys(P).sort();
   if (!ids.length) return;
 
-  var kids = {}, partners = {};
+  // Brothers and sisters and children are listed oldest first.
+  function born(id) { var m = /\d{4}/.exec(P[id].y || ""); return m ? +m[0] : 9999; }
+  function byBirth(a, b) { return born(a) - born(b) || (a < b ? -1 : 1); }
+
+  // Parent links per child: [id, type, status, note]; kids[parent] lists the children with the link type.
+  var kids = {}, partners = {}, couples = {};
   ids.forEach(function (id) {
     (P[id].p || []).forEach(function (pr) {
       (kids[pr[0]] = kids[pr[0]] || []).push({ id: id, t: pr[1] || "" });
     });
   });
+  Object.keys(kids).forEach(function (k) { kids[k].sort(function (a, b) { return byBirth(a.id, b.id); }); });
+  // Couples: the families plus the implicit ones (parents of a shared child without a family file, f.x).
+  function ckey(a, b) { return a < b ? a + "+" + b : b + "+" + a; }
   (D.families || []).forEach(function (f) {
+    if (f.p.length === 2 && !couples[ckey(f.p[0], f.p[1])]) couples[ckey(f.p[0], f.p[1])] = f;
     f.p.forEach(function (a) {
       f.p.forEach(function (b) {
         if (a !== b) (partners[a] = partners[a] || []).push({ id: b, fam: f });
       });
     });
   });
+  // A person's partners in the order of the families, each once.
+  function partnersOf(id) {
+    var seen = {}, out = [];
+    (partners[id] || []).forEach(function (q) { if (!seen[q.id] && P[q.id]) { seen[q.id] = 1; out.push(q); } });
+    return out;
+  }
+  function linkOf(kid, pa) {
+    var ps = P[kid].p || [];
+    for (var i = 0; i < ps.length; i++) if (ps[i][0] === pa) return ps[i];
+    return null;
+  }
+  function norm(t) { return !t || t === "biological" ? "" : t; }
+  // Line style and tooltip of the link from a child to its parent(s): dashed for a parent who is not the
+  // biological one, dotted with a tooltip for a link that is a hypothesis.
+  function linkMeta(kid, pas) {
+    var cls = [], tip = "";
+    pas.forEach(function (pa, i) {
+      var pr = linkOf(kid, pa);
+      if (!pr) return;
+      if (i === 0 && norm(pr[1])) cls.push("nonbio");
+      if (pr[2] === "hypothesis" && !tip) { cls.push("hypo"); tip = T.sthypothesis + (pr[3] ? ": " + pr[3] : ""); }
+    });
+    return { cls: cls.join(" "), tip: tip };
+  }
+  // Mark of a couple: ⚭ marriage, ⚯ partnership, ? unknown kind or no family file.
+  function famMark(f) {
+    var t = f.t === "marriage" || f.t === "partnership" ? f.t : "unknown";
+    return {
+      sym: t === "marriage" ? "⚭" : t === "partnership" ? "⚯" : "?",
+      tip: f.x ? T.implicitcouple : T["ft" + t],
+      cls: "partner " + t + (f.x ? " implicit" : "")
+    };
+  }
 
   var W = 196, H = 62, GX = 20, GY = 56, UNIT = W + GX;
+  // PU: distance between a person and a partner (room for the mark); GAP: extra room between sibling groups.
+  var PU = UNIT + 40, GAP = 20;
   var up = 3, down = 2, MAXG = 40;
   // Per person, set by its round buttons: shown parents (openUp) and children (openDown). Without an entry the
   // generation settings decide.
@@ -148,16 +192,6 @@
   function upOpen(id, g) { return g < MAXG && (id in openUp ? openUp[id] : g < up); }
   function downOpen(id, d) { return d < MAXG && (id in openDown ? openDown[id] : d < down); }
   function sibOpen(id) { return id in openSib ? openSib[id] : sibAll; }
-  // Brothers and sisters, half siblings included, oldest first.
-  function born(id) { var m = /\d{4}/.exec(P[id].y || ""); return m ? +m[0] : 9999; }
-  function siblingsOf(id) {
-    var seen = {}, out = [];
-    seen[id] = 1;
-    (P[id].p || []).forEach(function (pr) {
-      (kids[pr[0]] || []).forEach(function (c) { if (!seen[c.id] && P[c.id]) { seen[c.id] = 1; out.push(c.id); } });
-    });
-    return out.sort(function (a, b) { return born(a) - born(b) || (a < b ? -1 : 1); });
-  }
   var focus = (location.hash || "").slice(1);
   if (!P[focus]) focus = P[D.root] ? D.root : ids[0];
 
@@ -179,7 +213,36 @@
     });
     return group;
   }
+  function known(id) { return parentsOf(id).filter(function (pr) { return P[pr[0]]; }); }
   function childrenOf(id) { return kids[id] || []; }
+
+  // Brothers and sisters, reached through the parents parentsOf() shows (a step or social parent beside the
+  // biological ones brings none). Full siblings share exactly these parents. With split, half siblings form
+  // groups per parent couple: the shared parent (pa) and their other parent (co, "" if unknown), in the order of
+  // that parent's partners, oldest first within a group; without split they count as full siblings.
+  function siblingGroups(id, split) {
+    var ps = known(id).map(function (pr) { return pr[0]; }), seen = {}, full = [], half = {}, keys = [], n = 0;
+    seen[id] = 1;
+    ps.forEach(function (pa) {
+      childrenOf(pa).forEach(function (c) {
+        if (seen[c.id] || !P[c.id]) return;
+        seen[c.id] = 1; n++;
+        var shared = ps.filter(function (x) { return linkOf(c.id, x); }), via = shared[0], lt = norm(linkOf(c.id, via)[1]);
+        var co = (P[c.id].p || []).filter(function (pr) { return ps.indexOf(pr[0]) < 0 && norm(pr[1]) === lt && P[pr[0]]; })[0];
+        if (!split || (shared.length === ps.length && !co)) { full.push(c.id); return; }
+        var key = via + "/" + (co ? co[0] : "");
+        if (!half[key]) { half[key] = { pa: via, co: co ? co[0] : "", list: [] }; keys.push(key); }
+        half[key].list.push(c.id);
+      });
+    });
+    function rank(g) {
+      var i = partnersOf(g.pa).map(function (q) { return q.id; }).indexOf(g.co);
+      return g.co && i >= 0 ? i : 1e6;
+    }
+    var groups = keys.map(function (k) { return half[k]; });
+    groups.sort(function (a, b) { return ps.indexOf(a.pa) - ps.indexOf(b.pa) || rank(a) - rank(b); });
+    return { full: full, half: groups, n: n };
+  }
 
   function render(keep) {
     while (view.firstChild) view.removeChild(view.firstChild);
@@ -215,143 +278,223 @@
       g.appendChild(el("path", { d: dir === "up" || dir === "down" ? (open ? "M-5,0H5" : "M-5,0H5M0,-5V5") : arrow }));
       togs.appendChild(g);
     }
-    function link(d, cls) { links.appendChild(el("path", { d: d, "class": "link " + (cls || "") })); }
-    function elbow(x1, y1, x2, y2, cls) {
+    // A line; with a tooltip it gets a wider invisible twin, so the tooltip is easy to reach.
+    function link(d, cls, tip, attrs) {
+      var p = el("path", { d: d, "class": "link " + (cls || "") });
+      for (var k in attrs || {}) p.setAttribute(k, attrs[k]);
+      links.appendChild(p);
+      if (tip) {
+        p.appendChild(el("title", {}, tip));
+        var hit = el("path", { d: d, "class": "hit" });
+        hit.appendChild(el("title", {}, tip));
+        links.appendChild(hit);
+      }
+      return p;
+    }
+    function elbow(x1, y1, x2, y2, meta, attrs) {
       var my = (y1 + y2) / 2;
-      link("M" + x1 + "," + y1 + "V" + my + "H" + x2 + "V" + y2, cls);
+      link("M" + x1 + "," + y1 + "V" + my + "H" + x2 + "V" + y2, meta.cls, meta.tip, attrs);
+    }
+    function mark(f, x, y) {
+      var m = famMark(f), t = el("text", { x: x, y: y, "class": "famlabel", "text-anchor": "middle" }, m.sym);
+      t.appendChild(el("title", {}, m.tip));
+      links.appendChild(t);
+    }
+    // A partner beside a person at (x, y): the partner line, the couple's mark in the gap at ax and the box.
+    function partnerAt(id, x, y, q) {
+      var s = q.dx > 0 ? 1 : -1, m = famMark(q.fam);
+      link("M" + (x + s * W / 2) + "," + y + "H" + (x + q.dx - s * W / 2), m.cls, null, { "data-pair": ckey(id, q.id) });
+      mark(q.fam, x + q.ax, y - 6);
+      node(q.id, x + q.dx, y);
     }
 
-    // Ancestors: each person gets as much width as its own ancestors need (at least one box), so
-    // missing ancestors leave no empty slots. The father's line goes left, the mother's right.
-    function known(id) { return parentsOf(id).filter(function (pr) { return P[pr[0]]; }); }
-    // Lay out bottom-up: a person stands centred between its own parents, a person without shown parents
-    // takes one box of width. Each block reaches from left to t.r, so neighbouring lines never overlap. Siblings
-    // stand on the outer side: the father's line to the left, the mother's to the right.
+    // ---- ancestors ----
+    // Each person gets as much width as its own ancestors need (at least one box), so missing ancestors leave no
+    // empty slots. The father's line goes left, the mother's right. Laid out bottom-up: a person stands centred
+    // between its parents. Each block reaches from left to t.r, so neighbouring lines never overlap. Beside a person
+    // stand, on the outer side, its other partners and its full siblings; half siblings stand on the side of the
+    // parent they share, under that parent's couple. t.row holds these boxes with their offset dx from the person.
     function shiftTree(t, dx) {
       t.x += dx;
-      t.sibs.forEach(function (b) { b.x += dx; });
       t.kids.forEach(function (c) { shiftTree(c, dx); });
     }
-    function lay(id, g, left, side) {
-      var t = { id: id, kids: [], sibs: [], side: side }, cur = left;
+    // Gives the items of one side their offsets, outward from the person: start is where the side begins.
+    function outward(list, sign, start) {
+      var d = start;
+      list.forEach(function (it) {
+        d += it.step + (it.gap && d > 0 ? GAP : 0);
+        it.dx = sign * d;
+        if (it.kind === "partner") it.ax = it.dx - sign * PU / 2;
+      });
+      return d;
+    }
+    // The row beside person t: partners (except the other parents of the person below, below), full siblings and
+    // half sibling groups. Partners only for ancestors (g > 0): the focus person's partners come with its
+    // descendants.
+    function sideRow(t, g, below, startL, startR) {
+      var left = [], right = [], outer = t.side < 0 ? left : right;
+      if (g > 0) {
+        var co = below ? known(below).map(function (pr) { return pr[0]; }) : [];
+        partnersOf(t.id).forEach(function (q) {
+          if (co.indexOf(q.id) < 0) outer.push({ id: q.id, kind: "partner", fam: q.fam, step: PU });
+        });
+      }
+      var sg = siblingGroups(t.id, t.kids.length > 0);
+      t.nsib = sg.n;
+      t.edge = outer.length * PU;
+      if (sg.n && sibOpen(t.id)) {
+        sg.full.forEach(function (b, i) { outer.push({ id: b, kind: "sib", step: UNIT, gap: i === 0 }); });
+        if (t.side < 0) reverseTail(outer, sg.full.length);
+        var j = { "-1": 0, "1": 0 };
+        sg.half.forEach(function (grp) {
+          var pn = t.kids.filter(function (c) { return c.id === grp.pa; })[0], s = pn ? pn.side : -1;
+          var list = s < 0 ? left : right, jj = j[s]++;
+          grp.list.forEach(function (b, i) { list.push({ id: b, kind: "half", pa: grp.pa, co: grp.co, j: jj, step: UNIT, gap: i === 0 }); });
+          if (s < 0) reverseTail(list, grp.list.length);
+        });
+      }
+      t.dl = outward(left, -1, startL);
+      t.dr = outward(right, 1, startR);
+      t.row = left.concat(right);
+    }
+    // On the left side the boxes go outward from right to left; reversing a group keeps the oldest leftmost.
+    function reverseTail(list, n) {
+      var tail = list.splice(list.length - n, n).reverse();
+      tail.forEach(function (it, i) { it.gap = i === 0; });
+      Array.prototype.push.apply(list, tail);
+    }
+    function lay(id, g, left, side, below) {
+      var t = { id: id, kids: [], row: [], side: side }, cur = left;
       if (upOpen(id, g)) {
         var ps = known(id);
         ps.forEach(function (pr, k) {
           var sd = ps.length === 2 ? (k === 0 ? -1 : 1) : (P[pr[0]].s === "f" ? 1 : -1);
-          var c = lay(pr[0], g + 1, cur, sd);
-          c.t = pr[1];
+          var c = lay(pr[0], g + 1, cur, sd, id);
           t.kids.push(c);
           cur = c.r;
         });
       }
       t.x = t.kids.length ? (t.kids[0].x + t.kids[t.kids.length - 1].x) / 2 : left + UNIT / 2;
       var r = t.kids.length ? cur : left + UNIT;
-      t.sib = g > 0 ? siblingsOf(id) : [];
-      if (t.sib.length && sibOpen(id)) {
-        var n = t.sib.length;
-        if (side < 0) {
-          var room = t.x - UNIT / 2 - n * UNIT;
-          if (room < left) { shiftTree(t, left - room); r += left - room; }
-          t.sib.forEach(function (b, i) { t.sibs.push({ id: b, x: t.x - (n - i) * UNIT }); });
-        } else {
-          t.sib.forEach(function (b, i) { t.sibs.push({ id: b, x: t.x + (i + 1) * UNIT }); });
-          r = Math.max(r, t.x + UNIT / 2 + n * UNIT);
-        }
+      if (g > 0) {
+        sideRow(t, g, below, 0, 0);
+        var lo = t.x - t.dl - UNIT / 2;
+        if (lo < left) { shiftTree(t, left - lo); r += left - lo; }
+        r = Math.max(r, t.x + t.dr + UNIT / 2);
       }
       t.r = r;
       return t;
     }
-    var tree = lay(focus, 0, 0, -1), shift = tree.x;
-    (function draw(t, g) {
-      var y = -g * (H + GY), top = y - H / 2, bar = top - GY / 2;
-      if (known(t.id).length && g < MAXG) toggle(t.id, "up", t.x - shift, top, t.kids.length > 0);
-      if (t.sib && t.sib.length) toggle(t.id, t.side < 0 ? "left" : "right", t.x - shift + t.side * W / 2, y, t.sibs.length > 0);
-      t.sibs.forEach(function (b) {
-        link("M" + (b.x - shift) + "," + top + "V" + bar + "H" + (t.x - shift) + "V" + top, "sib");
-        node(b.id, b.x - shift, y);
+    var tree = lay(focus, 0, 0, -1, null), shift = tree.x;
+
+    // Draws the row beside person t (at x, y): partners, full siblings on the bar of the parents' lines, half
+    // siblings on a lower bar of their own from the couple they descend from (staggered per group, so the lines of
+    // two groups never run on top of each other).
+    function drawRow(t, x, y) {
+      var top = y - H / 2, bar = top - GY / 2;
+      t.row.forEach(function (it) {
+        var bx = x + it.dx;
+        if (it.kind === "partner") { partnerAt(t.id, x, y, it); return; }
+        if (it.kind === "sib") {
+          link("M" + bx + "," + top + "V" + bar + "H" + x + "V" + top, "sib",
+            null, { "data-kid": it.id, "data-pa": known(t.id).map(function (pr) { return pr[0]; }).join(",") });
+        } else {
+          var a = anchor(t, it.pa, it.co, y), hb = top - 12 - 6 * Math.min(it.j, 2);
+          var meta = linkMeta(it.id, it.co ? [it.pa, it.co] : [it.pa]);
+          link("M" + a[0] + "," + a[1] + "V" + hb + "H" + bx + "V" + top, "half " + meta.cls, meta.tip,
+            { "data-kid": it.id, "data-pa": it.pa + (a[2] ? "," + it.co : "") });
+        }
+        node(it.id, bx, y);
       });
+    }
+    // Where the line to the children of the couple pa + co starts: in the gap between the two partner boxes
+    // (third value true), or below pa when co is unknown or not shown beside pa.
+    function anchor(t, pa, co, y) {
+      var c = t.kids.filter(function (k) { return k.id === pa; })[0], px = c.x - shift, py = y - (H + GY);
+      var q = co ? c.row.filter(function (it) { return it.kind === "partner" && it.id === co; })[0] : null;
+      return q ? [px + q.ax, py, true] : [px, py + H / 2, false];
+    }
+    (function draw(t, g) {
+      var x = t.x - shift, y = -g * (H + GY), top = y - H / 2, bar = top - GY / 2;
+      if (known(t.id).length && g < MAXG) toggle(t.id, "up", x, top, t.kids.length > 0);
+      if (g > 0) {
+        if (t.nsib) toggle(t.id, t.side < 0 ? "left" : "right", x + t.side * (t.edge + W / 2), y, sibOpen(t.id));
+        drawRow(t, x, y);
+      }
       t.kids.forEach(function (c) {
         var px = c.x - shift, py = -(g + 1) * (H + GY);
-        elbow(t.x - shift, top, px, py + H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
+        elbow(x, top, px, py + H / 2, linkMeta(t.id, [c.id]), { "data-kid": t.id, "data-pa": c.id });
         node(c.id, px, py);
         draw(c, g + 1);
       });
+      var f = t.kids.length === 2 && couples[ckey(t.kids[0].id, t.kids[1].id)];
+      if (f) mark(f, x, bar - 4);
     })(tree, 0);
 
-    // Focus and partners (first right, second left, then alternating further out).
-    node(focus, 0, 0);
-    var ps = [], seen = {};
-    (partners[focus] || []).forEach(function (q) { if (!seen[q.id] && P[q.id]) { seen[q.id] = 1; ps.push(q); } });
-    var anchors = [];
-    ps.forEach(function (q, k) {
-      var side = k % 2 === 0 ? 1 : -1, dist = Math.floor(k / 2) + 1;
-      var x = side * dist * (UNIT + 40);
-      link("M" + (side * W / 2) + ",0H" + (x - side * W / 2), "partner");
-      // Anchor for the children line: in the gap next to this partner.
-      var ax = dist === 1 ? x / 2 : x - side * (W / 2 + 20);
-      if (q.fam.t === "marriage") links.appendChild(el("text", { x: ax - 6, y: -6, "class": "famlabel" }, "⚭"));
-      node(q.id, x, 0);
-      anchors.push({ partner: q.id, x: ax });
-    });
-
-    // Siblings of the focus person: to the left, beyond a partner standing there.
-    var fsib = siblingsOf(focus);
-    if (fsib.length) {
-      var edge = Math.min.apply(null, [0].concat(ps.map(function (q, k) { return k % 2 ? -(Math.floor(k / 2) + 1) * (UNIT + 40) : 0; })));
-      toggle(focus, "left", edge - W / 2, 0, sibOpen(focus));
-      if (sibOpen(focus)) fsib.forEach(function (b, i) {
-        var bx = edge - (fsib.length - i) * UNIT - 20, top = -H / 2;
-        link("M" + bx + "," + top + "V" + (top - GY / 2) + "H0V" + top, "sib");
-        node(b, bx, 0);
+    // ---- focus and descendants ----
+    // Partners beside a person: first right, second left, then alternating further out. ax is the anchor for
+    // the children of that couple, in the gap next to the partner.
+    function coupleRow(id) {
+      return partnersOf(id).map(function (q, k) {
+        var side = k % 2 === 0 ? 1 : -1, dx = side * (Math.floor(k / 2) + 1) * PU;
+        return { id: q.id, fam: q.fam, dx: dx, ax: dx - side * PU / 2 };
       });
     }
-
-    // Descendants: children grouped by the other parent.
-    var widthCache = {};
-    function width(id, d) {
-      var key = id + "/" + d;
-      if (widthCache[key] != null) return widthCache[key];
-      var w = 1;
-      if (downOpen(id, d)) {
-        var cs = childrenOf(id), sum = 0;
-        cs.forEach(function (c) { sum += width(c.id, d + 1); });
-        if (sum > w) w = sum;
-      }
-      return (widthCache[key] = w);
-    }
-    function placeKids(id, d, left, px, py, list) {
-      list.forEach(function (c) {
-        var w = width(c.id, d), cx = left + w * UNIT / 2, cy = d * (H + GY), open = downOpen(c.id, d);
-        elbow(px, py, cx, cy - H / 2, c.t && c.t !== "biological" ? "nonbio" : "");
-        node(c.id, cx, cy);
-        if (childrenOf(c.id).length && d < MAXG) toggle(c.id, "down", cx, cy + H / 2, open);
-        if (open) placeKids(c.id, d + 1, left, cx, cy + H / 2, childrenOf(c.id));
-        left += w * UNIT;
-      });
-    }
-    if (childrenOf(focus).length) toggle(focus, "down", 0, H / 2, downOpen(focus, 0));
-    if (downOpen(focus, 0)) {
-      var groups = [], all = childrenOf(focus), used = {};
-      anchors.forEach(function (a) {
-        var list = all.filter(function (c) {
-          return !used[c.id] && (P[c.id].p || []).some(function (pr) { return pr[0] === a.partner; });
-        });
+    // Children grouped by the partner they share, ordered by the anchor; the rest hang from the person alone.
+    function kidGroups(id, row) {
+      var all = childrenOf(id), used = {}, groups = [];
+      row.forEach(function (q) {
+        var list = all.filter(function (c) { return !used[c.id] && linkOf(c.id, q.id); });
         list.forEach(function (c) { used[c.id] = 1; });
-        if (list.length) groups.push({ x: a.x, list: list });
+        if (list.length) groups.push({ ax: q.ax, co: q.id, list: list });
       });
       var rest = all.filter(function (c) { return !used[c.id]; });
-      if (rest.length) groups.push({ x: 0, list: rest, own: true });
-      groups.sort(function (a, b) { return a.x - b.x; });
-      var total = 0;
-      groups.forEach(function (g) { g.list.forEach(function (c) { total += width(c.id, 1); }); });
-      var left = -total * UNIT / 2;
-      groups.forEach(function (g) {
-        var gw = 0;
-        g.list.forEach(function (c) { gw += width(c.id, 1); });
-        placeKids(focus, 1, left, g.x, g.own ? H / 2 : 0, g.list);
-        left += gw * UNIT;
+      if (rest.length) groups.push({ ax: 0, co: "", list: rest, own: true });
+      return groups.sort(function (a, b) { return a.ax - b.ax; });
+    }
+    // Block of a person with its partners and open descendants, in px: w is the width, off the distance from the
+    // block's left edge to the person. A block is at least one UNIT, like a single box.
+    var blocks = {};
+    function block(id, d) {
+      var key = id + "/" + d;
+      if (blocks[key]) return blocks[key];
+      var row = coupleRow(id), groups = [], kw = 0, lo = -W / 2, hi = W / 2;
+      row.forEach(function (q) { lo = Math.min(lo, q.dx - W / 2); hi = Math.max(hi, q.dx + W / 2); });
+      if (downOpen(id, d)) {
+        groups = kidGroups(id, row);
+        groups.forEach(function (g) { g.list.forEach(function (c) { kw += block(c.id, d + 1).w; }); });
+      }
+      // The children stand centred under the anchors they hang from.
+      var kc = groups.length ? (groups[0].ax + groups[groups.length - 1].ax) / 2 : 0;
+      var L = Math.min(lo - GX / 2, kc - kw / 2), R = Math.max(hi + GX / 2, kc + kw / 2);
+      return (blocks[key] = { row: row, groups: groups, kc: kc, kw: kw, off: -L, w: R - L, lo: lo, hi: hi });
+    }
+    // Draws the partners and descendants of a person standing at (x, y); depth d.
+    function placeDesc(id, d, x, y) {
+      var b = block(id, d);
+      b.row.forEach(function (q) { partnerAt(id, x, y, q); });
+      if (childrenOf(id).length && d < MAXG) toggle(id, "down", x, y + H / 2, downOpen(id, d));
+      if (!downOpen(id, d)) return;
+      var left = x + b.kc - b.kw / 2, cy = y + H + GY;
+      b.groups.forEach(function (g) {
+        g.list.forEach(function (c) {
+          var cb = block(c.id, d + 1), cx = left + cb.off;
+          elbow(x + g.ax, g.own ? y + H / 2 : y, cx, cy - H / 2, linkMeta(c.id, g.co ? [id, g.co] : [id]),
+            { "data-kid": c.id, "data-pa": id + (g.co ? "," + g.co : "") });
+          node(c.id, cx, cy);
+          placeDesc(c.id, d + 1, cx, cy);
+          left += cb.w;
+        });
       });
     }
+    node(focus, 0, 0);
+    var fb = block(focus, 0);
+    // Siblings of the focus person: full ones to the left beyond a partner standing there, half ones on the
+    // side of the parent they share.
+    sideRow(tree, 0, null, -(fb.lo + W / 2), fb.hi - W / 2);
+    if (tree.nsib) toggle(focus, "left", fb.lo, 0, sibOpen(focus));
+    drawRow(tree, 0, 0);
+    placeDesc(focus, 0, 0, 0);
 
     // Fit view.
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;

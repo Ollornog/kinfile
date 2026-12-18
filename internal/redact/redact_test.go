@@ -138,6 +138,10 @@ func TestPublic(t *testing.T) {
 	if pub.Family("F0003") != nil {
 		t.Error("private family kept")
 	}
+	// Withheld couples are remembered, so they do not come back as implicit couples (tree, parent links).
+	if !pub.WithheldCouples["P0002+P0004"] || !pub.WithheldCouples["P0001"] || pub.WithheldCouples["P0001+P0002"] {
+		t.Errorf("withheld couples: %v", pub.WithheldCouples)
+	}
 	if pub.Source("Q0002") != nil || !pub.WithheldSources["Q0002"] || pub.Source("Q0003") != nil {
 		t.Error("locked or private source kept")
 	}

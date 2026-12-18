@@ -9,7 +9,9 @@ einen geprüften, durchsuchbaren und teilbaren Stammbaum.
 - Eine **Akte** je Person, Familie und Quelle; jede Quelle liegt einmal vor und wird per ID zitiert.
 - `kinfile check` findet kaputte Daten, fehlende Belege und Widersprüche und schreibt einen Bericht.
 - `kinfile build` erzeugt eine statische Website, die offline funktioniert (Doppelklick auf `index.html`):
-  interaktiver Stammbaum (Eltern, Kinder und Geschwister jeder Person einzeln oder alles auf einmal auf- und zuklappbar), Personenseiten, Quellen mit Bildbetrachter, Zeitstrahl, Orte, offene Fragen.
+  interaktiver Stammbaum (Eltern, Kinder und Geschwister jeder Person einzeln oder alles auf einmal auf- und zuklappbar;
+  jeder Partner steht neben der Person, Kinder und Halbgeschwister hängen am Paar, von dem sie abstammen),
+  Personenseiten, Quellen mit Bildbetrachter, Zeitstrahl, Orte, offene Fragen.
 - `kinfile build --public` erzeugt eine **geschwärzte** Ausgabe samt zip: Lebende und private Personen
   werden Platzhalter, private Stellen, private Ereignisse und gesperrte Quellen fallen weg.
 - `kinfile gedcom` exportiert GEDCOM 5.5.1 für andere Genealogie-Programme.
@@ -223,6 +225,8 @@ GEDCOM und zip folgen denselben Regeln:
 - Quellen mit `rights.share: false` entfallen samt Dateien; Verweise lauten „nicht öffentliche Quelle“;
 - Recherche-Seiten und Seiten mit `private: true` entfallen;
 - eine Familie erscheint, wenn mindestens ein Partner sichtbar ist; ihre Ereignisse nur, wenn alle es sind;
+- der Stammbaum zeichnet zwei Eltern eines gemeinsamen Kindes ohne Familienakte als Paar unbekannter Art, aber
+  nicht, wenn ihre Familie zurückgehalten wird oder beide geschwärzt sind;
 - Fotoquellen, die eine geschwärzte Person zeigen, verlieren ihre Dateien;
 - volle Namen geschwärzter Personen im Fließtext werden zusätzlich ersetzt, auch in den Angaben der Quellen
   (Titel, Autor, Archiv, Signatur, Zitat); genaue Tagesdaten ihrer Ereignisse im Fließtext (`1940-07-11`,
@@ -245,7 +249,10 @@ Ausgabedatei samt zip-Inhalt nach Namen, Geburtsdaten und Texten der lebenden un
   meldet die Stellen, dann `[P…]`-Verweise oder private Blöcke nutzen. Spitznamen außerhalb von `aka` kennt
   `kinfile` nicht.
 - Der Stammbaum zeichnet je Person ein Elternpaar (leiblich, sonst das erste); weitere Eltern stehen in der
-  Akte und in der Seitenleiste.
+  Akte und in der Seitenleiste. Geschwister findet er nur über dieses Paar, das Kind eines Stief- oder sozialen
+  Elternteils ist dort kein Geschwister. Partner stehen neben der Person (Ehe ⚭, Partnerschaft ⚯, unbekannte Art
+  oder ohne Familienakte ?), eine Elternverbindung mit `status: hypothesis` ist gepunktet; der „?“-Knopf erklärt
+  die Zeichen.
 - GEDCOM kennt kein „oder“-Datum; `1918/1919` wird als `BET 1918 AND 1919` exportiert.
 
 ## Lizenz

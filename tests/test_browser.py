@@ -27,14 +27,20 @@ LIVING = ["Hannelore", "Jasper", "Mareike", "Wiebke", "Sturmfels", "LIVINGJOB", 
 LOCAL_SCHEMES = ("file://", "data:", "blob:", "about:")
 
 
-def build(work: Path) -> tuple[Path, Path]:
+def build(work: Path) -> tuple[Path, Path, Path, Path]:
+    """Builds the main test archive and the tree archive (partners, half siblings, hypotheses), both editions."""
     binary = work / "kinfile"
     subprocess.run(["go", "build", "-o", str(binary), "./cmd/kinfile"], cwd=ROOT, check=True)
-    archive = work / "archive"
-    shutil.copytree(ROOT / "testdata" / "archive", archive)
-    subprocess.run([str(binary), "build", str(archive)], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run([str(binary), "build", str(archive), "--public"], check=True, stdout=subprocess.DEVNULL)
-    return archive / "ausgabe" / "intern", archive / "ausgabe" / "oeffentlich"
+    out = []
+    for name, folder in (("archive", "ausgabe/intern"), ("archive", "ausgabe/oeffentlich"), ("tree", "output/internal"),
+                         ("tree", "output/public")):
+        archive = work / name
+        if not archive.exists():
+            shutil.copytree(ROOT / "testdata" / name, archive)
+            subprocess.run([str(binary), "build", str(archive)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([str(binary), "build", str(archive), "--public"], check=True, stdout=subprocess.DEVNULL)
+        out.append(archive / folder)
+    return out[0], out[1], out[2], out[3]
 
 
 async def click(page, selector: str) -> None:
@@ -180,6 +186,129 @@ async def internal_tree_layout(b, base: str, urls: list) -> None:
         r.check("Enter on a round button toggles it and keeps the keyboard focus",
                 await page.js("document.activeElement.getAttribute('data-id')") == "P0003")
     await clean(page, "internal tree layout")
+    urls.extend(x["url"] for x in page.network.values())
+    await page.close()
+
+
+# The lines of the tree: class, child and parents (data-kid, data-pa), couple (data-pair), start point, dash, tooltip.
+LINKS = """[...document.querySelectorAll('#tree path.link')].map(p => { const m = p.getAttribute('d').match(/^M([-\\d.e]+),([-\\d.e]+)/);
+    return {cls: p.getAttribute('class'), kid: p.getAttribute('data-kid'), pa: p.getAttribute('data-pa'), pair: p.getAttribute('data-pair'),
+            x: +m[1], y: +m[2], dash: getComputedStyle(p).strokeDasharray, tip: (p.querySelector('title') || {}).textContent || ''}; })"""
+TREE_LIVING = ["Nora", "Pia", "Rolf", "Sina", "Kernbeisser"]
+
+
+def overlaps(pos: dict, width: float) -> list:
+    """Pairs of boxes in one row that are closer than a box is wide."""
+    rows = {}
+    for i, (x, y) in pos.items():
+        rows.setdefault(round(y), []).append((x, i))
+    return [(a[1], c[1]) for xs in rows.values() for a, c in zip(sorted(xs), sorted(xs)[1:]) if c[0] - a[0] < width]
+
+
+def link_to(links: list, kid: str, pa: str | None = None) -> dict | None:
+    return next((x for x in links if x["kid"] == kid and (pa is None or x["pa"] == pa)), None)
+
+
+async def tree_partners(b, base: str, urls: list) -> None:
+    """Every partner of every shown person, couple marks, implicit couples, hypotheses and half siblings."""
+    page = await b.page()
+    await page.size(1600, 1000)
+    ids = "[...document.querySelectorAll('#tree g.node')].map(g => g.getAttribute('data-id'))"
+    async with page.failing("tree-partners"):
+        await page.open(base + "/index.html", ready="document.querySelectorAll('#tree g.node').length >= 3")
+        width = await page.js("+document.querySelector('#tree g.node rect').getAttribute('width')")
+        height = await page.js("+document.querySelector('#tree g.node rect').getAttribute('height')")
+        pos = await page.js(NODES)
+        c = {i: (x + width / 2, y + height / 2) for i, (x, y) in pos.items()}  # box centres
+        links = await page.js(LINKS)
+        r.check("tree: the focus person P0010 shows both wives, one on each side",
+                c["P0030"][1] == c["P0031"][1] == c["P0010"][1] and c["P0030"][0] > c["P0010"][0] > c["P0031"][0], str(c))
+        r.check("tree: an ancestor's other partners stand in its row on the father's side, first one nearest",
+                c["P0004"][0] < c["P0003"][0] < c["P0001"][0] and c["P0003"][1] == c["P0001"][1] == c["P0004"][1], str(c))
+        r.check("tree: the co-parent is not repeated as an ancestor's partner",
+                not [x for x in links if x["pair"] == "P0001+P0002"], str([x["pair"] for x in links if x["pair"]]))
+        r.check("tree: a grandmother's later husbands stand on the mother's side",
+                c["P0021"][0] < c["P0022"][0] < c["P0023"][0] and c["P0022"][1] == c["P0021"][1], str(c))
+        r.check("tree: a child's partner stands beside the child",
+                c["P0042"][1] == c["P0040"][1] and abs(c["P0042"][0] - c["P0040"][0]) < 2 * width, str(c))
+        karl = next((x for x in links if x["pair"] == "P0040+P0042"), None)
+        r.check("tree: a partnership is drawn as one, marked ⚯", karl is not None and "partnership" in karl["cls"]
+                and await page.js("[...document.querySelectorAll('#tree .famlabel')].some(t => t.firstChild.textContent === '⚯')"), str(karl))
+        nora = link_to(links, "P0050")
+        r.check("tree: a grandchild hangs from the couple", nora is not None and nora["pa"] == "P0040,P0042"
+                and c["P0040"][0] < nora["x"] < c["P0042"][0], str(nora))
+        olaf = next((x for x in links if x["pair"] == "P0041+P0043"), None)
+        r.check("tree: co-parents without a family file are drawn as a couple of unknown kind, dashed",
+                olaf is not None and "implicit" in olaf["cls"] and "unknown" in olaf["cls"] and olaf["dash"] != "none", str(olaf))
+        r.check("tree: the implicit couple's mark names the missing family file",
+                "no family file" in await page.js("""[...document.querySelectorAll('#tree .famlabel title')].map(t => t.textContent).join('|')"""))
+        hypo = link_to(links, "P0001", "P0020")
+        r.check("tree: a hypothetical parent link is dotted and says so",
+                hypo is not None and "hypo" in hypo["cls"] and hypo["dash"] not in ("none", "") and "hypothesis" in hypo["tip"]
+                and "parish register" in hypo["tip"], str(hypo))
+        sure = link_to(links, "P0001", "P0021")
+        r.check("tree: a proven parent link stays solid", sure is not None and "hypo" not in sure["cls"] and sure["dash"] == "none", str(sure))
+        r.check("tree: no two boxes overlap", not overlaps(pos, width), str(overlaps(pos, width)))
+        r.check("tree: the legend explains the marks and lines", await page.js("document.querySelectorAll('#tree-legend li').length") == 5)
+
+        # Half siblings hang from the couple they descend from, full siblings from the parents' line.
+        await click(page, "#tree g.tog[data-id='P0010'][data-dir='left']")
+        await page.until(f"{ids}.includes('P0011')", "the siblings button does not show the siblings")
+        pos = await page.js(NODES)
+        c = {i: (x + width / 2, y + height / 2) for i, (x, y) in pos.items()}
+        links = await page.js(LINKS)
+        for kid, pa in (("P0011", "P0001,P0003"), ("P0012", "P0001,P0004"), ("P0013", "P0001,P0004"),
+                        ("P0014", "P0002,P0005"), ("P0015", "P0002,P0005")):
+            x = link_to(links, kid)
+            a, b2 = pa.split(",")
+            lo, hi = sorted((c[a][0], c[b2][0]))
+            r.check(f"tree: half sibling {kid} hangs from the couple {pa}",
+                    x is not None and x["pa"] == pa and "half" in x["cls"] and lo < x["x"] < hi and x["y"] == c[a][1], str(x))
+        full = link_to(links, "P0017")
+        r.check("tree: a full sibling hangs from both parents", full is not None and "sib" in full["cls"] and full["pa"] == "P0001,P0002", str(full))
+        r.check("tree: paternal half siblings stand left, maternal ones right",
+                max(c[k][0] for k in ("P0011", "P0012", "P0013")) < c["P0010"][0] < min(c[k][0] for k in ("P0014", "P0015"))
+                and c["P0012"][0] < c["P0013"][0], str(c))
+        r.check("tree: the child of a social parent is no sibling", "P0016" not in pos, str(sorted(pos)))
+        r.check("tree: siblings overlap no box", not overlaps(pos, width), str(overlaps(pos, width)))
+
+        # Everything open: the siblings of an ancestor follow the same rule.
+        await page.js("document.getElementById('tree-expand').click()")
+        await page.until(f"{ids}.includes('P0026')", "expand does not show the ancestor's half siblings")
+        pos = await page.js(NODES)
+        c = {i: (x + width / 2, y + height / 2) for i, (x, y) in pos.items()}
+        links = await page.js(LINKS)
+        for kid, pa in (("P0026", "P0021,P0022"), ("P0024", "P0021,P0023")):
+            x = link_to(links, kid)
+            a, b2 = pa.split(",")
+            lo, hi = sorted((c[a][0], c[b2][0]))
+            r.check(f"tree: the ancestor's half sibling {kid} hangs from {pa}", x is not None and x["pa"] == pa and lo < x["x"] < hi, str(x))
+        anna = link_to(links, "P0025")
+        r.check("tree: the ancestor's full sibling hangs from both parents", anna is not None and "sib" in anna["cls"], str(anna))
+        r.check("tree: everything open, no two boxes overlap", not overlaps(pos, width), str(overlaps(pos, width)))
+    await clean(page, "tree partners")
+    urls.extend(x["url"] for x in page.network.values())
+    await page.close()
+
+
+async def tree_partners_public(b, base: str, urls: list) -> None:
+    """The public edition: no private couple comes back, no couple of two hidden persons, no living name."""
+    page = await b.page()
+    await page.size(1600, 1000)
+    async with page.failing("tree-partners-public"):
+        await page.open(base + "/index.html", ready="document.querySelectorAll('#tree g.node').length >= 3")
+        await page.js("document.getElementById('tree-expand').click()")
+        await page.until("document.querySelector(\"#tree g.node[data-id='P0024']\")", "expand does not show the ancestor's siblings")
+        links = await page.js(LINKS)
+        pairs = {x["pair"] for x in links if x["pair"]}
+        r.check("public tree: a couple whose family is private is not drawn", "P0021+P0023" not in pairs, str(sorted(pairs)))
+        r.check("public tree: the other partners still are", {"P0021+P0022", "P0001+P0003", "P0001+P0004"} <= pairs, str(sorted(pairs)))
+        r.check("public tree: no couple of two hidden persons", "P0051+P0052" not in pairs, str(sorted(pairs)))
+        walter = link_to(links, "P0024")
+        r.check("public tree: the child of a private couple hangs from the visible parent alone", walter is not None and walter["pa"] == "P0021", str(walter))
+        dom = await page.js("document.documentElement.outerHTML")
+        r.check("public tree: no living person's name in the DOM", not [n for n in TREE_LIVING if n in dom], str([n for n in TREE_LIVING if n in dom]))
+    await clean(page, "public tree partners")
     urls.extend(x["url"] for x in page.network.values())
     await page.close()
 
@@ -678,7 +807,7 @@ async def full_tree_and_other_pages(b, base: str, urls: list) -> None:
 async def main() -> None:
     work = Path(tempfile.mkdtemp(prefix="kinfile-browser-"))
     try:
-        intern, public = build(work)
+        intern, public, tree_intern, tree_public = build(work)
         urls: list[str] = []
         async with browser.launch() as b:
             await internal_tree_and_search(b, intern.as_uri(), urls)
@@ -686,6 +815,8 @@ async def main() -> None:
             await internal_lightbox(b, intern.as_uri(), urls)
             await public_tree(b, public.as_uri(), urls)
             await full_tree_and_other_pages(b, intern.as_uri(), urls)
+            await tree_partners(b, tree_intern.as_uri(), urls)
+            await tree_partners_public(b, tree_public.as_uri(), urls)
             await map_page(b, intern.as_uri(), urls, False)
             await map_page(b, public.as_uri(), urls, True)
         foreign = sorted({u for u in urls if not u.startswith(LOCAL_SCHEMES)})

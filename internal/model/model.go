@@ -316,6 +316,9 @@ type Archive struct {
 	WithheldSources map[string]bool
 	// WithheldFamilies lists IDs of families removed from public output.
 	WithheldFamilies map[string]bool
+	// WithheldCouples lists the partner sets (CoupleKey) of those families, so a couple withheld as a family
+	// does not come back as an implicit couple derived from parent links.
+	WithheldCouples map[string]bool
 
 	person map[string]*Person
 	family map[string]*Family
@@ -443,6 +446,51 @@ func sameSet(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// CoupleKey identifies a set of partners independent of their order.
+func CoupleKey(partners []string) string {
+	s := append([]string(nil), partners...)
+	sort.Strings(s)
+	return strings.Join(s, "+")
+}
+
+// ImplicitCouples returns one synthetic family of type "unknown" for every pair of persons who are parents of a
+// shared child (same relationship type, "" and "biological" counted as one) but have no family file. Pairs whose
+// family was withheld from public output are left out, so are pairs with a partner missing from the archive.
+func (a *Archive) ImplicitCouples() []*Family {
+	known := map[string]bool{}
+	for _, f := range a.Families {
+		known[CoupleKey(f.Partners)] = true
+	}
+	var out []*Family
+	for _, p := range a.People {
+		groups := map[string][]string{}
+		var order []string
+		for _, pr := range p.Parents {
+			t := pr.Type
+			if t == "biological" {
+				t = ""
+			}
+			if _, ok := groups[t]; !ok {
+				order = append(order, t)
+			}
+			groups[t] = append(groups[t], pr.ID)
+		}
+		for _, t := range order {
+			g := groups[t]
+			if len(g) != 2 || g[0] == g[1] || a.Person(g[0]) == nil || a.Person(g[1]) == nil {
+				continue
+			}
+			k := CoupleKey(g)
+			if known[k] || a.WithheldCouples[k] {
+				continue
+			}
+			known[k] = true
+			out = append(out, &Family{Partners: []string{g[0], g[1]}, Type: "unknown", Synthetic: true})
+		}
+	}
+	return out
 }
 
 // ChildrenOfFamily returns persons whose parent group equals the family's partners.

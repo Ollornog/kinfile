@@ -6,3 +6,5 @@ __pycache__/
 *.pyc
 /dist/
 /kinfile
+/testdata/tree/output/
+/testdata/tree/FINDINGS.md

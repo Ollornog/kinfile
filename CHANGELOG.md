@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Tree: every partner of every shown person. Ancestors show their other partners on the outer side (father's line
+  left, mother's right), descendants stand beside their partners and their children hang from the couple, grouped
+  per partner as for the focus person; the layout counts the partner boxes, so nothing overlaps.
+- Tree: two parents of a shared child without a family file appear as an implicit couple of unknown kind
+  (`?`, dashed). The public edition leaves out such a couple if its family is withheld or both partners are hidden.
+- Tree: the kind of a couple is visible: ⚭ marriage, ⚯ partnership, `?` unknown kind or no family file (tooltips),
+  also between the two parents of an ancestor. A parent link with `status: hypothesis` is dotted with a tooltip
+  naming the hypothesis and its note. The "?" button holds a legend.
+
 - Map: time animation (Play/Pause, year slider, three speeds, large year in the corner). Markers appear when
   their first event is reached and stay; the latest decade is ringed, new events pop out once. Undated events
   show at the end or after "Stop". No autoplay; with `prefers-reduced-motion` Play steps from event year to
@@ -53,6 +62,14 @@ All notable changes to this project are documented here. The format follows
   all of them.
 
 ### Changed
+
+- Tree: siblings are split by parent couple. Full siblings stay next to the person under both parents; half
+  siblings hang from the couple they descend from (the shared parent and their other parent, shown beside that
+  parent), paternal ones on the father's side, maternal ones on the mother's, couples in the order of the
+  partners, children oldest first. Siblings are reached only through the parents the tree shows (biological,
+  otherwise the first group), so a step or social parent's child is no sibling. The same holds for the siblings
+  of ancestors. Children in the tree are ordered by birth year.
+- Tree data: parent links carry their status (and a hypothesis its note); families may be implicit (`x`).
 
 - Map: the top bar is one compact row (menu, title, Play/Pause, year slider with the year, zoom, "Filters" with
   the number of active groups, an "i" button for the notes about places without coordinates or outside the view).
