@@ -251,8 +251,10 @@ Ausgabedatei samt zip-Inhalt nach Namen, Geburtsdaten und Texten der lebenden un
 - Der Stammbaum zeichnet je Person ein Elternpaar (leiblich, sonst das erste); weitere Eltern stehen in der
   Akte und in der Seitenleiste. Geschwister findet er nur über dieses Paar, das Kind eines Stief- oder sozialen
   Elternteils ist dort kein Geschwister. Partner stehen neben der Person (Ehe ⚭, Partnerschaft ⚯, unbekannte Art
-  oder ohne Familienakte ?), eine Elternverbindung mit `status: hypothesis` ist gepunktet; der „?“-Knopf erklärt
-  die Zeichen.
+  oder ohne Familienakte ?) in der Reihenfolge, in der die Paare begannen (Verlobungs- oder Heiratsdatum, sonst das
+  älteste Kind), abwechselnd rechts und links; einen Partner hinter einem anderen erreicht eine Linie über dem
+  näheren Partner. Kinder hängen als Block je Paar unter diesem Paar. Eine Elternverbindung mit
+  `status: hypothesis` ist gepunktet, nur auf ihrem eigenen Stück der Linie; der „?“-Knopf erklärt die Zeichen.
 - GEDCOM kennt kein „oder“-Datum; `1918/1919` wird als `BET 1918 AND 1919` exportiert.
 
 ## Lizenz

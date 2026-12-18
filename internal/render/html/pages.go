@@ -85,6 +85,15 @@ func (s *site) treeData() treeData {
 		}
 		td.Families = append(td.Families, treeFamily{Partners: f.Partners, Type: f.Type, Implicit: true})
 	}
+	// The tree places a person's partners in the order of the families, so they go in the order the couples
+	// began; couples without any date keep their place after the dated ones (family files before implicit ones).
+	start := map[string]int{}
+	for _, f := range append(append([]*model.Family(nil), s.a.Families...), s.a.ImplicitCouples()...) {
+		start[model.CoupleKey(f.Partners)] = s.coupleStart(f)
+	}
+	sort.SliceStable(td.Families, func(i, j int) bool {
+		return start[model.CoupleKey(td.Families[i].Partners)] < start[model.CoupleKey(td.Families[j].Partners)]
+	})
 	if td.Root == "" || s.a.Person(td.Root) == nil {
 		td.Root = ""
 		for _, p := range s.a.People {
@@ -101,6 +110,28 @@ func (s *site) treeData() treeData {
 		td.Text[strings.ReplaceAll(k, ".", "")] = s.t(k)
 	}
 	return td
+}
+
+// coupleStart is the sort key of when a couple began: the earliest engagement or marriage date, otherwise the
+// birth of its eldest visible child, otherwise unknown (sorts last).
+func (s *site) coupleStart(f *model.Family) int {
+	key := 1 << 30
+	for i := range f.Events {
+		if t := f.Events[i].Type; t == "engagement" || t == "marriage" {
+			key = min(key, f.Events[i].ParsedDate().SortKey())
+		}
+	}
+	if key < 1<<30 {
+		return key
+	}
+	for _, c := range s.a.ChildrenOfFamily(f) {
+		if p := s.a.Person(c.ID); p != nil && p.Redacted == "" {
+			if e := model.MainEvent(p.Events, "birth"); e != nil {
+				key = min(key, e.ParsedDate().SortKey())
+			}
+		}
+	}
+	return key
 }
 
 // treeParent is the tree entry of one parent link.

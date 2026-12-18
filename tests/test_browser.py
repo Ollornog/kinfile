@@ -192,8 +192,9 @@ async def internal_tree_layout(b, base: str, urls: list) -> None:
 
 # The lines of the tree: class, child and parents (data-kid, data-pa), couple (data-pair), start point, dash, tooltip.
 LINKS = """[...document.querySelectorAll('#tree path.link')].map(p => { const m = p.getAttribute('d').match(/^M([-\\d.e]+),([-\\d.e]+)/);
-    return {cls: p.getAttribute('class'), kid: p.getAttribute('data-kid'), pa: p.getAttribute('data-pa'), pair: p.getAttribute('data-pair'),
-            x: +m[1], y: +m[2], dash: getComputedStyle(p).strokeDasharray, tip: (p.querySelector('title') || {}).textContent || ''}; })"""
+    return {cls: p.getAttribute('class'), kid: p.getAttribute('data-kid'), kids: p.getAttribute('data-kids'), pa: p.getAttribute('data-pa'),
+            pair: p.getAttribute('data-pair'), x: +m[1], y: +m[2], dash: getComputedStyle(p).strokeDasharray,
+            tip: (p.querySelector('title') || {}).textContent || ''}; })"""
 TREE_LIVING = ["Nora", "Pia", "Rolf", "Sina", "Kernbeisser"]
 
 
@@ -207,6 +208,83 @@ def overlaps(pos: dict, width: float) -> list:
 
 def link_to(links: list, kid: str, pa: str | None = None) -> dict | None:
     return next((x for x in links if x["kid"] == kid and (pa is None or x["pa"] == pa)), None)
+
+
+def stem_of(links: list, kid: str) -> dict | None:
+    """The stem a child's line hangs from: it starts at the couple's point and carries the child in data-kids."""
+    return next((x for x in links if "stem" in x["cls"].split() and kid in (x["kids"] or "").split(",")), None)
+
+
+# Geometry of the drawn tree, checked in the page: the boxes, every line as straight pieces, the couple marks.
+# Returns the problems found:
+# - a partner line runs through the box of a third person at the height of the boxes, or does not reach both
+#   partners (a mark between two partners on such a line looks like a couple of those two);
+# - a couple's mark is farther than 9 px from its own partner line or has a box between itself and that partner;
+# - two lines run on top of each other with different dashes (a dotted line on a solid one looks like a second
+#   parent pair);
+# - the stem of one couple's children crosses the bar of another couple's children, or the bars of two couples run
+#   on top of each other (the children would seem to belong to the wrong couple).
+GEOM = """(() => {
+  const boxes = [...document.querySelectorAll('#tree g.node')].map(g => {
+    const t = g.getAttribute('transform').match(/translate\\(([-\\d.e]+),([-\\d.e]+)\\)/), r = g.querySelector('rect');
+    return {id: g.getAttribute('data-id'), x0: +t[1], y0: +t[2], x1: +t[1] + +r.getAttribute('width'), y1: +t[2] + +r.getAttribute('height')};
+  });
+  const segs = p => { const out = []; let x = 0, y = 0;
+    for (const [, c, a] of p.getAttribute('d').matchAll(/([MHV])([^MHV]+)/g)) {
+      if (c === 'M') { [x, y] = a.split(',').map(Number); continue; }
+      const n = +a, s = c === 'H' ? {x0: Math.min(x, n), x1: Math.max(x, n), y0: y, y1: y} : {x0: x, x1: x, y0: Math.min(y, n), y1: Math.max(y, n)};
+      if (c === 'H') x = n; else y = n;
+      out.push(s);
+    }
+    return out; };
+  const lines = [...document.querySelectorAll('#tree path.link')].map(p => ({p, cls: p.getAttribute('class').split(' '),
+    pa: p.getAttribute('data-pa'), pair: p.getAttribute('data-pair'), dash: getComputedStyle(p).strokeDasharray, segs: segs(p)}));
+  const problems = [], box = id => boxes.find(b => b.id === id);
+  const near = (s, x, y) => Math.hypot(Math.max(s.x0 - x, 0, x - s.x1), Math.max(s.y0 - y, 0, y - s.y1));
+  const touches = (s, b) => s.x1 >= b.x0 - 1 && s.x0 <= b.x1 + 1 && s.y1 >= b.y0 - 1 && s.y0 <= b.y1 + 1;
+  for (const l of lines.filter(l => l.pair)) {
+    const ids = l.pair.split('+');
+    for (const s of l.segs) for (const b of boxes) {
+      if (ids.includes(b.id) || s.y0 !== s.y1 || s.y0 <= b.y0 || s.y0 >= b.y1) continue;
+      if (s.x0 < b.x1 - 1 && s.x1 > b.x0 + 1) problems.push(`line ${l.pair} runs through the box of ${b.id}`);
+    }
+    for (const id of ids) if (!l.segs.some(s => touches(s, box(id)))) problems.push(`line ${l.pair} does not reach ${id}`);
+  }
+  for (const t of document.querySelectorAll('#tree text.famlabel')) {
+    const pair = t.getAttribute('data-pair'), mx = +t.getAttribute('x'), my = +t.getAttribute('y') + 6;
+    const own = lines.filter(l => l.pair === pair);
+    if (!own.length) continue;  // an ancestor couple: its mark sits on the bar of the child's line
+    const d = Math.min(...own.flatMap(l => l.segs.map(s => near(s, mx, my))));
+    if (d > 9) problems.push(`mark of ${pair} is ${d.toFixed(0)} px away from its line`);
+    const ids = pair.split('+'), row = boxes.filter(b => b.y0 < my && my < b.y1);
+    const partner = row.filter(b => ids.includes(b.id)).sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - mx) - Math.abs((b.x0 + b.x1) / 2 - mx))[0];
+    if (partner) {
+      const lo = Math.min(mx, partner.x0), hi = Math.max(mx, partner.x1);
+      const between = row.filter(b => b !== partner && b.x0 > lo && b.x1 < hi && !(b.x0 < mx && mx < b.x1));
+      if (between.length) problems.push(`mark of ${pair} has ${between.map(b => b.id).join(',')} between itself and ${partner.id}`);
+    }
+  }
+  const all = lines.flatMap(l => l.segs.map(s => ({...s, l})));
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i], b = all[j];
+    if (a.l.dash === b.l.dash) continue;
+    const hor = a.y0 === a.y1 && b.y0 === b.y1 && a.y0 === b.y0 && Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1;
+    const ver = a.x0 === a.x1 && b.x0 === b.x1 && a.x0 === b.x0 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+    if (hor || ver) problems.push(`lines of ${a.l.pa || a.l.pair} and ${b.l.pa || b.l.pair} run on top of each other, dashed ${a.l.dash} and ${b.l.dash}`);
+  }
+  const stems = lines.filter(l => l.cls.includes('stem')), bars = lines.filter(l => l.cls.includes('bar'));
+  for (const st of stems) for (const s of st.segs) for (const b of bars) {
+    if (b.pa === st.pa) continue;
+    for (const t of b.segs) if (t.y0 > s.y0 + 1 && t.y0 < s.y1 - 1 && t.x0 < s.x0 - 1 && s.x0 + 1 < t.x1) problems.push(`stem of ${st.pa} crosses the bar of ${b.pa}`);
+  }
+  for (const a of bars) for (const b of bars) {
+    if (a.pa >= b.pa) continue;
+    for (const s of a.segs) for (const t of b.segs) {
+      if (s.y0 === t.y0 && Math.min(s.x1, t.x1) - Math.max(s.x0, t.x0) > 1) problems.push(`bars of ${a.pa} and ${b.pa} run on top of each other`);
+    }
+  }
+  return [...new Set(problems)];
+})()"""
 
 
 async def tree_partners(b, base: str, urls: list) -> None:
@@ -227,16 +305,16 @@ async def tree_partners(b, base: str, urls: list) -> None:
                 c["P0004"][0] < c["P0003"][0] < c["P0001"][0] and c["P0003"][1] == c["P0001"][1] == c["P0004"][1], str(c))
         r.check("tree: the co-parent is not repeated as an ancestor's partner",
                 not [x for x in links if x["pair"] == "P0001+P0002"], str([x["pair"] for x in links if x["pair"]]))
-        r.check("tree: a grandmother's later husbands stand on the mother's side",
-                c["P0021"][0] < c["P0022"][0] < c["P0023"][0] and c["P0022"][1] == c["P0021"][1], str(c))
+        r.check("tree: a grandmother's other husbands stand on the mother's side, in the order the couples began",
+                c["P0021"][0] < c["P0023"][0] < c["P0022"][0] and c["P0022"][1] == c["P0021"][1], str(c))
         r.check("tree: a child's partner stands beside the child",
                 c["P0042"][1] == c["P0040"][1] and abs(c["P0042"][0] - c["P0040"][0]) < 2 * width, str(c))
         karl = next((x for x in links if x["pair"] == "P0040+P0042"), None)
         r.check("tree: a partnership is drawn as one, marked ⚯", karl is not None and "partnership" in karl["cls"]
                 and await page.js("[...document.querySelectorAll('#tree .famlabel')].some(t => t.firstChild.textContent === '⚯')"), str(karl))
-        nora = link_to(links, "P0050")
+        nora = stem_of(links, "P0050")
         r.check("tree: a grandchild hangs from the couple", nora is not None and nora["pa"] == "P0040,P0042"
-                and c["P0040"][0] < nora["x"] < c["P0042"][0], str(nora))
+                and c["P0040"][0] < nora["x"] < c["P0042"][0] and link_to(links, "P0050", "P0040,P0042") is not None, str(nora))
         olaf = next((x for x in links if x["pair"] == "P0041+P0043"), None)
         r.check("tree: co-parents without a family file are drawn as a couple of unknown kind, dashed",
                 olaf is not None and "implicit" in olaf["cls"] and "unknown" in olaf["cls"] and olaf["dash"] != "none", str(olaf))
@@ -259,7 +337,7 @@ async def tree_partners(b, base: str, urls: list) -> None:
         links = await page.js(LINKS)
         for kid, pa in (("P0011", "P0001,P0003"), ("P0012", "P0001,P0004"), ("P0013", "P0001,P0004"),
                         ("P0014", "P0002,P0005"), ("P0015", "P0002,P0005")):
-            x = link_to(links, kid)
+            x = stem_of(links, kid)
             a, b2 = pa.split(",")
             lo, hi = sorted((c[a][0], c[b2][0]))
             r.check(f"tree: half sibling {kid} hangs from the couple {pa}",
@@ -279,7 +357,7 @@ async def tree_partners(b, base: str, urls: list) -> None:
         c = {i: (x + width / 2, y + height / 2) for i, (x, y) in pos.items()}
         links = await page.js(LINKS)
         for kid, pa in (("P0026", "P0021,P0022"), ("P0024", "P0021,P0023")):
-            x = link_to(links, kid)
+            x = stem_of(links, kid)
             a, b2 = pa.split(",")
             lo, hi = sorted((c[a][0], c[b2][0]))
             r.check(f"tree: the ancestor's half sibling {kid} hangs from {pa}", x is not None and x["pa"] == pa and lo < x["x"] < hi, str(x))
@@ -287,6 +365,98 @@ async def tree_partners(b, base: str, urls: list) -> None:
         r.check("tree: the ancestor's full sibling hangs from both parents", anna is not None and "sib" in anna["cls"], str(anna))
         r.check("tree: everything open, no two boxes overlap", not overlaps(pos, width), str(overlaps(pos, width)))
     await clean(page, "tree partners")
+    urls.extend(x["url"] for x in page.network.values())
+    await page.close()
+
+
+async def tree_families(b, base: str, urls: list) -> None:
+    """A person with several partners: each couple's mark at its own partner, children grouped under their couple,
+    a hypothetical parent link as one uncertain leg, never as a second line on top of a proven one."""
+    page = await b.page()
+    await page.size(1600, 1000)
+    focus = "document.querySelector('#tree g.node.focus').getAttribute('data-id')"
+
+    async def show(pid: str) -> tuple[dict, list]:
+        await page.js(f"location.hash = '#{pid}'")
+        await page.until(f"{focus} === '{pid}'", f"the tree does not move to {pid}")
+        width = await page.js("+document.querySelector('#tree g.node rect').getAttribute('width')")
+        height = await page.js("+document.querySelector('#tree g.node rect').getAttribute('height')")
+        c = {i: (x + width / 2, y + height / 2) for i, (x, y) in (await page.js(NODES)).items()}
+        return c, await page.js(LINKS)
+
+    async with page.failing("tree-families"):
+        await page.open(base + "/index.html", ready="document.querySelectorAll('#tree g.node').length >= 3")
+        # Arno (P0001): Xenia (no family kind, child 1942), Berit (partnership, children 1950/1952), Yvonne
+        # (marriage, children 1956/1958); his father link is a hypothesis.
+        c, links = await show("P0001")
+        r.check("families: partners alternate right and left in the order the couples began",
+                c["P0002"][0] < c["P0001"][0] < c["P0003"][0] < c["P0004"][0], str(c))
+        problems = await page.js(GEOM)
+        r.check("families: every mark at its own partner, no line through a third box, no double line, no crossing",
+                not problems, "; ".join(problems))
+        lane = next((x for x in links if x["pair"] == "P0001+P0004"), None)
+        r.check("families: the line to a partner beyond another one starts at the person's box, above the row",
+                lane is not None and "lane" in lane["cls"] and lane["y"] < c["P0001"][1] and abs(lane["x"] - c["P0001"][0]) < 100, str(lane))
+        groups = [("P0001,P0002", ["P0010", "P0017"]), ("P0001,P0003", ["P0011"]), ("P0001,P0004", ["P0012", "P0013"])]
+        for pa, kids in groups:
+            st = next((x for x in links if "stem" in x["cls"].split() and x["pa"] == pa), None)
+            legs = [link_to(links, k, pa) for k in kids]
+            xs = [c[k][0] for k in kids]
+            r.check(f"families: the children of {pa} hang from one stem, oldest first, as a block under it",
+                    st is not None and all(legs) and xs == sorted(xs) and set((st["kids"] or "").split(",")) == set(kids)
+                    and min(xs) - 98 < st["x"] < max(xs) + 98, f"{st} {xs}")
+        r.check("families: the groups stand in the order of the partners",
+                max(c[k][0] for k in ("P0010", "P0017")) < c["P0011"][0] < min(c[k][0] for k in ("P0012", "P0013")), str(c))
+        stems = [x for x in links if x["kid"] == "P0001" and "stem" in x["cls"].split()]
+        otto, rosa = link_to(links, "P0001", "P0020"), link_to(links, "P0001", "P0021")
+        r.check("families: one solid stem to the parents, a dotted leg only to the hypothetical father",
+                len(stems) == 1 and stems[0]["dash"] == "none" and otto is not None and otto["dash"] != "none"
+                and rosa is not None and rosa["dash"] == "none", str(stems + [otto, rosa]))
+
+        # Otto (P0020): Arno is his child by hypothesis, Anna for sure; both with Rosa.
+        c, links = await show("P0020")
+        problems = await page.js(GEOM)
+        r.check("families: a hypothetical and a proven child of one couple draw no double line", not problems, "; ".join(problems))
+        st = [x for x in links if "stem" in x["cls"].split() and x["pa"] == "P0020,P0021"]
+        arno, anna = link_to(links, "P0001", "P0020,P0021"), link_to(links, "P0025", "P0020,P0021")
+        r.check("families: one solid stem, the hypothetical child's leg dotted with its note, the proven one solid",
+                len(st) == 1 and st[0]["dash"] == "none" and arno is not None and arno["dash"] != "none"
+                and "parish register" in arno["tip"] and anna is not None and anna["dash"] == "none", str(st + [arno, anna]))
+
+        # Rosa (P0021), a woman with three partners: Otto (implicit, 1920), Viktor (1930), Paul (1935).
+        c, links = await show("P0021")
+        r.check("families: a woman's partners alternate the same way", c["P0023"][0] < c["P0021"][0] < c["P0020"][0] < c["P0022"][0], str(c))
+        problems = await page.js(GEOM)
+        r.check("families: a woman with three partners, no mark between two partners, no double line", not problems, "; ".join(problems))
+        r.check("families: her children stand in the order of the partners",
+                c["P0024"][0] < min(c["P0001"][0], c["P0025"][0]) and max(c["P0001"][0], c["P0025"][0]) < c["P0026"][0], str(c))
+
+        # Quentin (P0060): one child each with Ute and Vera, three whose other parent is unknown.
+        c, links = await show("P0060")
+        problems = await page.js(GEOM)
+        r.check("families: children of an unknown other parent, a group under the person between the couples' groups",
+                c["P0064"][0] < c["P0065"][0] < c["P0066"][0] < c["P0067"][0] < c["P0063"][0] and not problems,
+                f"{c} {problems}")
+        own = next((x for x in links if "stem" in x["cls"].split() and x["pa"] == "P0060"), None)
+        r.check("families: their stem starts below the person", own is not None and own["x"] == c["P0060"][0]
+                and own["y"] > c["P0060"][1] and set((own["kids"] or "").split(",")) == {"P0065", "P0066", "P0067"}, str(own))
+
+        # One partner, the focus being that partner's second one, and no partner at all.
+        for pid, pairs in (("P0004", {"P0001+P0004"}), ("P0040", {"P0040+P0042"}), ("P0025", set())):
+            c, links = await show(pid)
+            problems = await page.js(GEOM)
+            got = {x["pair"] for x in links if x["pair"] and pid in x["pair"].split("+")}
+            r.check(f"families: {pid} shows its own couples only, straight and clean",
+                    got == pairs and not [x for x in links if "lane" in x["cls"].split() and pid in x["pair"].split("+")]
+                    and not problems, f"{got} {problems}")
+
+        # Everything open: siblings, half siblings and partner lanes together.
+        await show("P0010")
+        await page.js("document.getElementById('tree-expand').click()")
+        await page.until("document.querySelector(\"#tree g.node[data-id='P0026']\")", "expand does not show the ancestor's siblings")
+        problems = await page.js(GEOM)
+        r.check("families: everything open, no mark between two partners, no double line, no crossing", not problems, "; ".join(problems))
+    await clean(page, "tree families")
     urls.extend(x["url"] for x in page.network.values())
     await page.close()
 
@@ -816,6 +986,7 @@ async def main() -> None:
             await public_tree(b, public.as_uri(), urls)
             await full_tree_and_other_pages(b, intern.as_uri(), urls)
             await tree_partners(b, tree_intern.as_uri(), urls)
+            await tree_families(b, tree_intern.as_uri(), urls)
             await tree_partners_public(b, tree_public.as_uri(), urls)
             await map_page(b, intern.as_uri(), urls, False)
             await map_page(b, public.as_uri(), urls, True)

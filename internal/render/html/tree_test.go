@@ -121,3 +121,60 @@ func TestTreeDataPublicHidesPrivateCouples(t *testing.T) {
 		t.Errorf("visible person's hypothesis lost in the public edition: %q", got)
 	}
 }
+
+// partnerOrder lists, in tree data order, the partners of id.
+func partnerOrder(td treeData, id string) string {
+	var out []string
+	for _, f := range td.Families {
+		for k, p := range f.Partners {
+			if p == id {
+				out = append(out, f.Partners[1-k])
+			}
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// The tree places partners in the order of the families, so the families go in the order the couples began:
+// by engagement or marriage date, else by the eldest child's birth, couples without any date last. Implicit
+// couples take their place among them.
+func TestTreeDataFamiliesInCoupleOrder(t *testing.T) {
+	born := func(year string) []model.Event { return []model.Event{{Type: "birth", Date: year}} }
+	person := func(id, living string, ev []model.Event, parents ...string) *model.Person {
+		p := &model.Person{ID: id, Name: model.Name{Given: "Alex", Surname: "Example"}, Living: living, Events: ev}
+		for _, pa := range parents {
+			p.Parents = append(p.Parents, model.ParentRef{ID: pa})
+		}
+		return p
+	}
+	a := &model.Archive{
+		People: []*model.Person{
+			person("P0001", "false", born("1920")), // the person with many partners
+			person("P0002", "false", nil), person("P0003", "false", nil), person("P0004", "false", nil),
+			person("P0005", "false", nil), person("P0006", "false", nil),
+			person("P0011", "false", born("1960"), "P0001", "P0002"),
+			person("P0012", "false", born("1962"), "P0001", "P0003"),
+			person("P0013", "false", born("1945"), "P0001", "P0004"),
+			person("P0014", "true", born("1941"), "P0001", "P0006"),
+		},
+		Families: []*model.Family{
+			{ID: "F0001", Partners: []string{"P0001", "P0002"}, Type: "partnership"},
+			// Married in 1955, the child came in 1962: the marriage date counts, not the child.
+			{ID: "F0002", Partners: []string{"P0001", "P0003"}, Type: "marriage",
+				Events: []model.Event{{Type: "divorce", Date: "1940"}, {Type: "marriage", Date: "1955"}}},
+			{ID: "F0003", Partners: []string{"P0001", "P0005"}, Type: "unknown"},
+			{ID: "F0004", Partners: []string{"P0001", "P0006"}, Type: "marriage"},
+		},
+	}
+	a.Index()
+	// P0004: implicit couple, child 1945. P0006: only child 1941 (living). P0003: married 1955. P0002: child 1960.
+	// P0005: nothing dated.
+	if got := partnerOrder((&site{a: a, lang: "en"}).treeData(), "P0001"); got != "P0006 P0004 P0003 P0002 P0005" {
+		t.Errorf("internal partner order = %q, want P0006 P0004 P0003 P0002 P0005", got)
+	}
+	// In the public edition the living child is a placeholder without dates, so that couple has no date and its
+	// order gives nothing away.
+	if got := partnerOrder((&site{a: redact.Public(a), lang: "en"}).treeData(), "P0001"); got != "P0004 P0003 P0002 P0005 P0006" {
+		t.Errorf("public partner order = %q, want P0004 P0003 P0002 P0005 P0006", got)
+	}
+}
