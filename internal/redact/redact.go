@@ -9,7 +9,8 @@
 //   - <!-- private --> … <!-- /private --> blocks are removed from all texts;
 //   - research pages and pages with private: true are dropped;
 //   - families are kept only if at least one partner is not a placeholder; their events are dropped
-//     unless all partners are visible (the text stays, without private blocks);
+//     unless all partners are visible (the text stays, without private blocks); the partner sets of withheld
+//     families are remembered, so they do not come back as implicit couples derived from parent links;
 //   - photo sources that show a placeholder person lose their files;
 //   - plain-text mentions of a placeholder person's full name are replaced as a safety net, and so
 //     are single first names, call names and one-word aliases unless a visible person has the same
@@ -56,7 +57,7 @@ func Hidden(p *model.Person) string {
 // Public returns a redacted deep copy of the archive.
 func Public(a *model.Archive) *model.Archive {
 	out := &model.Archive{Root: a.Root, Config: a.Config, Public: true,
-		WithheldSources: map[string]bool{}, WithheldFamilies: map[string]bool{}}
+		WithheldSources: map[string]bool{}, WithheldFamilies: map[string]bool{}, WithheldCouples: map[string]bool{}}
 
 	hidden := map[string]string{}
 	for _, p := range a.People {
@@ -111,6 +112,7 @@ func Public(a *model.Archive) *model.Archive {
 		}
 		if f.Private || visible == 0 {
 			out.WithheldFamilies[f.ID] = true
+			out.WithheldCouples[model.CoupleKey(f.Partners)] = true
 			continue
 		}
 		_, text := scrub(f.Names)

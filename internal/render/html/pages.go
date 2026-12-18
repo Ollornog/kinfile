@@ -16,10 +16,12 @@ import (
 // ---- tree / start page ----
 
 type treePerson struct {
-	Name    string     `json:"n"`
-	Years   string     `json:"y,omitempty"`
-	Sex     string     `json:"s,omitempty"`
-	Hidden  bool       `json:"h,omitempty"`
+	Name   string `json:"n"`
+	Years  string `json:"y,omitempty"`
+	Sex    string `json:"s,omitempty"`
+	Hidden bool   `json:"h,omitempty"`
+	// Parents holds one entry per parent link: [id, type] or, with an explicit status, [id, type, status],
+	// and for a hypothesis also its note: [id, type, "hypothesis", note].
 	Parents [][]string `json:"p,omitempty"`
 	URL     string     `json:"u,omitempty"`
 	Search  string     `json:"q,omitempty"`
@@ -27,10 +29,12 @@ type treePerson struct {
 }
 
 type treeFamily struct {
-	ID       string   `json:"id"`
+	ID       string   `json:"id,omitempty"`
 	Partners []string `json:"p"`
 	Type     string   `json:"t,omitempty"`
 	URL      string   `json:"u,omitempty"`
+	// Implicit marks a couple derived from a shared child, without a family file.
+	Implicit bool `json:"x,omitempty"`
 }
 
 type treeData struct {
@@ -40,7 +44,19 @@ type treeData struct {
 	Text     map[string]string     `json:"text"`
 }
 
+// treeTexts are the UI strings the tree script needs, without the "ui." prefix.
+var treeTexts = []string{"ui.openfile", "ui.living", "ui.private", "ui.parents", "ui.children", "ui.partners",
+	"ui.siblings", "ui.none", "ui.focus", "ui.unknownp", "ui.showparents", "ui.hideparents", "ui.showchildren",
+	"ui.hidechildren", "ui.showsiblings", "ui.hidesiblings",
+	"ui.names", "ui.callname", "ui.birthname", "ui.marriedname", "ui.aka", "ui.implicitcouple"}
+
 func (s *site) index() error {
+	return s.render("index.html", "tree", pageData{Title: s.t("nav.tree"), Nav: "tree", Data: s.treeData(), Script: true, Full: true})
+}
+
+// treeData builds the JSON the tree script draws from: people with their parent links (type, status), families
+// with their type, and the implicit couples (parents of a shared child without a family file).
+func (s *site) treeData() treeData {
 	td := treeData{People: map[string]treePerson{}, Root: s.a.Config.RootPerson, Text: map[string]string{}}
 	for _, p := range s.a.People {
 		tp := treePerson{Sex: p.Sex}
@@ -54,13 +70,20 @@ func (s *site) index() error {
 		}
 		for _, pr := range p.Parents {
 			if s.a.Person(pr.ID) != nil {
-				tp.Parents = append(tp.Parents, []string{pr.ID, pr.Type})
+				tp.Parents = append(tp.Parents, treeParent(pr))
 			}
 		}
 		td.People[p.ID] = tp
 	}
 	for _, f := range s.a.Families {
 		td.Families = append(td.Families, treeFamily{ID: f.ID, Partners: f.Partners, Type: f.Type, URL: f.ID + ".html"})
+	}
+	for _, f := range s.a.ImplicitCouples() {
+		// Like a family file, a couple of two placeholders is no part of the public edition.
+		if s.a.Person(f.Partners[0]).Redacted != "" && s.a.Person(f.Partners[1]).Redacted != "" {
+			continue
+		}
+		td.Families = append(td.Families, treeFamily{Partners: f.Partners, Type: f.Type, Implicit: true})
 	}
 	if td.Root == "" || s.a.Person(td.Root) == nil {
 		td.Root = ""
@@ -71,13 +94,24 @@ func (s *site) index() error {
 			}
 		}
 	}
-	for _, k := range []string{"ui.openfile", "ui.living", "ui.private", "ui.parents", "ui.children", "ui.partners",
-		"ui.siblings", "ui.none", "ui.focus", "ui.unknownp", "ui.showparents", "ui.hideparents", "ui.showchildren",
-		"ui.hidechildren", "ui.showsiblings", "ui.hidesiblings",
-		"ui.names", "ui.callname", "ui.birthname", "ui.marriedname", "ui.aka"} {
+	for _, k := range treeTexts {
 		td.Text[strings.TrimPrefix(k, "ui.")] = s.t(k)
 	}
-	return s.render("index.html", "tree", pageData{Title: s.t("nav.tree"), Nav: "tree", Data: td, Script: true, Full: true})
+	for _, k := range []string{"ft.marriage", "ft.partnership", "ft.unknown", "st.hypothesis"} {
+		td.Text[strings.ReplaceAll(k, ".", "")] = s.t(k)
+	}
+	return td
+}
+
+// treeParent is the tree entry of one parent link.
+func treeParent(pr model.ParentRef) []string {
+	switch {
+	case pr.Status == model.StatusHypothesis && strings.TrimSpace(pr.Note) != "":
+		return []string{pr.ID, pr.Type, pr.Status, strings.TrimSpace(pr.Note)}
+	case pr.Status != "":
+		return []string{pr.ID, pr.Type, pr.Status}
+	}
+	return []string{pr.ID, pr.Type}
 }
 
 // otherNames lists, for the tree details, the names a person is known by besides the shown one: full name

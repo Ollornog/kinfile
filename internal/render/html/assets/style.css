@@ -88,6 +88,9 @@ mark.m-q { background: var(--mark-q); color: inherit; border: 1px dotted current
 .tree .link { fill: none; stroke: var(--muted); stroke-width: 1.4; }
 .tree .link.nonbio { stroke-dasharray: 5 4; }
 .tree .link.partner { stroke-width: 2.2; }
+.tree .link.partner.unknown { stroke-dasharray: 7 4; }
+.tree .link.hypo { stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 2.4; }
+.tree .hit { fill: none; stroke: transparent; stroke-width: 12; }
 .tree g.node { cursor: pointer; }
 .tree g.node rect { stroke: var(--line); stroke-width: 1.2; fill: var(--u); }
 .tree g.node.m rect { fill: var(--m); }
@@ -97,7 +100,15 @@ mark.m-q { background: var(--mark-q); color: inherit; border: 1px dotted current
 .tree g.node text { fill: var(--fg); font-family: var(--font); font-size: 13px; }
 .tree g.node text.y { fill: var(--muted); font-size: 12px; }
 .tree g.node:hover rect { stroke: var(--accent); }
-.tree .famlabel { fill: var(--muted); font-size: 13px; font-family: var(--font); }
+.tree .famlabel { fill: var(--muted); font-size: 16px; font-family: var(--font); }
+.tree-legend { margin: .5rem 0 0; padding: 0; list-style: none; }
+.tree-legend li { display: flex; align-items: center; gap: .5rem; margin: .15rem 0; }
+.tree-legend svg { flex: 0 0 auto; width: 3.2rem; height: 1rem; }
+.tree-legend line { stroke: var(--muted); stroke-width: 2; }
+.tree-legend .dash { stroke-dasharray: 5 4; }
+.tree-legend .dash7 { stroke-dasharray: 7 4; }
+.tree-legend .dot { stroke-dasharray: 1 5; stroke-linecap: round; stroke-width: 2.4; }
+.tree-legend .sym { display: inline-block; min-width: 1.2rem; text-align: center; color: var(--muted); }
 .tree-info { margin-top: .8rem; }
 .tree-info h2 { margin-top: .2rem; }
 /* Lightbox */
@@ -154,6 +165,8 @@ details.help { position: relative; }
 details.help summary { cursor: pointer; border: 1px solid var(--line); border-radius: 50%; width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; list-style: none; background: var(--card); }
 details.help summary::-webkit-details-marker { display: none; }
 details.help[open] p { position: absolute; right: 0; top: 2rem; z-index: 12; width: min(24rem, 86vw); margin: 0; padding: .6rem .8rem; background: var(--card); border: 1px solid var(--line); border-radius: .4rem; box-shadow: 0 .3rem 1rem rgba(0,0,0,.25); font-size: .85rem; }
+details.help[open] .help-pop { position: absolute; right: 0; top: 2rem; z-index: 12; width: min(24rem, 86vw); margin: 0; padding: .6rem .8rem; background: var(--card); border: 1px solid var(--line); border-radius: .4rem; box-shadow: 0 .3rem 1rem rgba(0,0,0,.25); font-size: .85rem; }
+details.help[open] .help-pop p { position: static; box-shadow: none; border: 0; padding: 0; width: auto; margin: 0 0 .5rem; background: none; font-size: inherit; }
 body.full .tree-info { position: absolute; left: .5rem; bottom: .5rem; z-index: 6; margin: 0; width: min(24rem, calc(100% - 1rem)); max-height: 34%; overflow: auto; padding: .4rem .8rem .6rem; background: var(--card); border: 1px solid var(--line); border-radius: .4rem; box-shadow: 0 .3rem 1rem rgba(0,0,0,.2); font-size: .9rem; }
 body.full .tree-info h2 { font-size: 1.05rem; margin: .2rem 0; border: 0; }
 body.full .tree-info:empty { display: none; }
