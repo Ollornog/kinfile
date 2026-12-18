@@ -17,6 +17,21 @@ All notable changes to this project are documented here. The format follows
   also between the two parents of an ancestor. A parent link with `status: hypothesis` is dotted with a tooltip
   naming the hypothesis and its note. The "?" button holds a legend.
 
+### Fixed
+
+- Tree: a person with several partners no longer looks as if two of the partners were a couple. Partners stand in
+  the order the couples began (engagement or marriage date, else the eldest child's birth, undated ones last),
+  first right, second left, then alternating further out; a partner beyond another one is reached by a line from
+  the top of the person's box on its own lane above the nearer partner, and the couple's mark sits on that line
+  next to its partner, never on a line between two partners. Same for an ancestor's other partners.
+- Tree: children stand in one block per couple, centred under the couple's point as far as the neighbouring blocks
+  allow, in the order of the partners and oldest first within a block; children whose other parent is unknown form
+  their own block under the person. Two blocks never share a bar, and a stem never crosses another couple's bar.
+- Tree: a child with one hypothetical and one proven parent link no longer looks like a child of two parent pairs.
+  Every piece of a line is drawn once: one stem from the couple's point, a dotted leg only where the link is a
+  hypothesis (to the child below, to the one parent above), the shared stem dotted only if every link through it
+  is one.
+
 - Map: time animation (Play/Pause, year slider, three speeds, large year in the corner). Markers appear when
   their first event is reached and stay; the latest decade is ringed, new events pop out once. Undated events
   show at the end or after "Stop". No autoplay; with `prefers-reduced-motion` Play steps from event year to

@@ -244,7 +244,10 @@ zip contents, for names, birth dates and texts of the living and private test pe
 - The tree draws one parent pair per person (biological, otherwise the first given); other parents appear on
   the record page and in the side panel. Siblings are reached through that pair only, so the child of a step or
   social parent is no sibling there. Partners stand beside a person (marriage ⚭, partnership ⚯, unknown kind or no
-  family file ?), a parent link with `status: hypothesis` is dotted; the "?" button explains the marks.
+  family file ?) in the order the couples began (engagement or marriage date, else the eldest child), alternating
+  right and left; a partner beyond another one is reached by a line above the nearer partner. Children hang in one
+  block per couple under that couple. A parent link with `status: hypothesis` is dotted, only on its own piece of
+  the line; the "?" button explains the marks.
 - GEDCOM has no "one of" date; `1918/1919` is exported as `BET 1918 AND 1919`.
 
 ## License
