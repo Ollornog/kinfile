@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
 - Tree: the kind of a couple is visible: ⚭ marriage, ⚯ partnership, `?` unknown kind or no family file (tooltips),
   also between the two parents of an ancestor. A parent link with `status: hypothesis` is dotted with a tooltip
   naming the hypothesis and its note. The "?" button holds a legend.
+- Tree: a "main line only" button (⊡) beside expand and collapse: every ancestor and descendant of the focus person,
+  the focus person's and the descendants' partners, but no siblings and no other partners of the ancestors. The
+  side button of an ancestor still opens its partners and siblings ("Show partners and siblings"); expand and
+  collapse leave the mode, the generation settings keep it.
 
 ### Fixed
 
@@ -31,6 +35,14 @@ All notable changes to this project are documented here. The format follows
   Every piece of a line is drawn once: one stem from the couple's point, a dotted leg only where the link is a
   hypothesis (to the child below, to the one parent above), the shared stem dotted only if every link through it
   is one.
+- Tree: half siblings stand under the couple they descend from instead of packed beside the person, where their
+  lines ran far and crossed each other. Their groups are placed like the children of a couple (as near their
+  couple's point as order and room allow), with the person's own boxes (partners, full siblings) as a block that
+  does not move; their bars stay above the partner lanes and the full siblings' bar, staggered so that no stem
+  crosses another group's bar. A group a few px beside its couple's point moves onto it (no kink in the line).
+- Tree: the mother's line moves as close to the father's as their rows allow: per row the boxes and the lines
+  above and below of one line stay clear of the other's, instead of the mother's line starting right of the widest
+  row of the father's. So the parents no longer stand far apart because a grandparent has a further partner.
 
 - Map: time animation (Play/Pause, year slider, three speeds, large year in the corner). Markers appear when
   their first event is reached and stay; the latest decade is ringed, new events pop out once. Undated events

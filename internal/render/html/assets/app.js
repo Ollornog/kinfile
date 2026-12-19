@@ -186,9 +186,10 @@
   // PU: distance between a person and a partner (room for the mark); GAP: extra room between sibling groups.
   var PU = UNIT + 40, GAP = 20;
   var up = 3, down = 2, MAXG = 40;
-  // Per person, set by its round buttons: shown parents (openUp) and children (openDown). Without an entry the
-  // generation settings decide.
-  var openUp = {}, openDown = {}, openSib = {}, sibAll = false;
+  // Per person, set by its round buttons: shown parents (openUp), children (openDown) and side row (openSib).
+  // Without an entry the generation settings decide. mainLine: the main line only, the ancestors without their
+  // other partners (and, as sibAll is off, without siblings) until a side button opens them.
+  var openUp = {}, openDown = {}, openSib = {}, sibAll = false, mainLine = false;
   function upOpen(id, g) { return g < MAXG && (id in openUp ? openUp[id] : g < up); }
   function downOpen(id, d) { return d < MAXG && (id in openDown ? openDown[id] : d < down); }
   function sibOpen(id) { return id in openSib ? openSib[id] : sibAll; }
@@ -266,9 +267,10 @@
       nodes.appendChild(g);
       placed.push([x, y]);
     }
-    // Round button on the top (parents) or bottom (children) edge of a box.
-    function toggle(id, dir, x, y, open) {
-      var label = T[(open ? "hide" : "show") + (dir === "up" ? "parents" : dir === "down" ? "children" : "siblings")];
+    // Round button on the top (parents) or bottom (children) edge of a box, or beside it (side row: siblings, or
+    // with what "side" partners and siblings).
+    function toggle(id, dir, x, y, open, what) {
+      var label = T[(open ? "hide" : "show") + (what || (dir === "up" ? "parents" : dir === "down" ? "children" : "siblings"))];
       var g = el("g", { "class": "tog" + (open ? " open" : ""), transform: "translate(" + x + "," + y + ")",
         tabindex: "0", role: "button", "aria-label": label, "aria-expanded": open ? "true" : "false",
         "data-id": id, "data-dir": dir });
@@ -356,12 +358,30 @@
     // ---- ancestors ----
     // Each person gets as much width as its own ancestors need (at least one box), so missing ancestors leave no
     // empty slots. The father's line goes left, the mother's right. Laid out bottom-up: a person stands centred
-    // between its parents. Each block reaches from left to t.r, so neighbouring lines never overlap. Beside a person
-    // stand, on the outer side, its other partners and its full siblings; half siblings stand on the side of the
-    // parent they share, under that parent's couple. t.row holds these boxes with their offset dx from the person.
+    // between its parents. Beside a person stand, on the outer side, its other partners and its full siblings; half
+    // siblings stand under the couple they descend from (placeHalves). t.row holds these boxes with their offset dx
+    // from the person. The mother's block moves as close to the father's as their contours allow (pack): per row
+    // the boxes (t.R) and the lines in the gap above the row (t.L) of one block stay clear of the other's.
     function shiftTree(t, dx) {
       t.x += dx;
+      [t.R, t.L].forEach(function (c) { (c || []).forEach(function (e) { if (e) { e[0] += dx; e[1] += dx; } }); });
       t.kids.forEach(function (c) { shiftTree(c, dx); });
+    }
+    function span(a, b) { return !a ? b && [b[0], b[1]] : !b ? [a[0], a[1]] : [Math.min(a[0], b[0]), Math.max(a[1], b[1])]; }
+    // Joins the contour of a further block (b) into the one so far (a), row by row.
+    function merge(a, b) {
+      ["R", "L"].forEach(function (k) { b[k].forEach(function (e, i) { a[k][i] = span(a[k][i], e); }); });
+    }
+    // How far block b has to move right to stand clear of block a: in each row the boxes, the lines above the row
+    // and the lines below it (the gap above the row beneath) of b start where those of a end.
+    function pack(a, b) {
+      function zone(c, i) { return span(span(c.R[i], c.L[i]), i ? c.L[i - 1] : null); }
+      var d = -Infinity;
+      for (var i = 0; i < Math.min(a.R.length, b.R.length); i++) {
+        var za = zone(a, i), zb = zone(b, i);
+        if (za && zb) d = Math.max(d, za[1] - zb[0]);
+      }
+      return d;
     }
     // Gives the items of one side their offsets, outward from the person: start is where the side begins.
     function outward(list, sign, start) {
@@ -375,35 +395,75 @@
     }
     // The row beside person t: partners (except the other parents of the person below, below), full siblings and
     // half sibling groups. Partners only for ancestors (g > 0): the focus person's partners come with its
-    // descendants. Only the first partner stands next to the person; each further one gets a lane (partnerAt),
-    // t.nl counts them.
-    function sideRow(t, g, below, startL, startR) {
+    // descendants; in the main line mode an ancestor's partners only come with its side button. Only the first
+    // partner stands next to the person; each further one gets a lane (partnerAt), t.nl counts them (for the focus
+    // person nl, the lanes of its own partners).
+    function sideRow(t, g, below, startL, startR, nl) {
       var left = [], right = [], outer = t.side < 0 ? left : right;
+      t.np = 0;
       if (g > 0) {
         var co = below ? known(below).map(function (pr) { return pr[0]; }) : [];
         partnersOf(t.id).forEach(function (q) {
           if (co.indexOf(q.id) >= 0) return;
+          t.np++;
+          if (mainLine && !sibOpen(t.id)) return;
           outer.push({ id: q.id, kind: "partner", fam: q.fam, step: PU, lane: outer.length ? outer.length - 1 : null });
         });
       }
-      t.nl = Math.min(3, Math.max(0, outer.length - 1));
-      var sg = siblingGroups(t.id, t.kids.length > 0);
+      t.nl = g > 0 ? Math.min(3, Math.max(0, outer.length - 1)) : nl || 0;
+      var sg = siblingGroups(t.id, t.kids.length > 0), halves = [];
       t.nsib = sg.n;
       t.edge = outer.length * PU;
       if (sg.n && sibOpen(t.id)) {
         sg.full.forEach(function (b, i) { outer.push({ id: b, kind: "sib", step: UNIT, gap: i === 0 }); });
         if (t.side < 0) reverseTail(outer, sg.full.length);
-        var j = { "-1": 0, "1": 0 };
-        sg.half.forEach(function (grp) {
-          var pn = t.kids.filter(function (c) { return c.id === grp.pa; })[0], s = pn ? pn.side : -1;
-          var list = s < 0 ? left : right, jj = j[s]++;
-          grp.list.forEach(function (b, i) { list.push({ id: b, kind: "half", pa: grp.pa, co: grp.co, j: jj, step: UNIT, gap: i === 0 }); });
-          if (s < 0) reverseTail(list, grp.list.length);
+        sg.half.forEach(function (grp, i) {
+          var pn = t.kids.filter(function (c) { return c.id === grp.pa; })[0];
+          halves.push({ pa: grp.pa, co: grp.co, s: pn ? pn.side : -1, i: i, ax: anchorAt(t, grp.pa, grp.co),
+            list: grp.list, w: grp.list.length * UNIT });
         });
       }
       t.dl = outward(left, -1, startL);
       t.dr = outward(right, 1, startR);
       t.row = left.concat(right);
+      if (halves.length) placeHalves(t, halves);
+    }
+    // Offset from person t of where the line to the children of its parent pa and pa's partner co starts (see
+    // anchor).
+    function anchorAt(t, pa, co) {
+      var c = t.kids.filter(function (k) { return k.id === pa; })[0];
+      var q = co ? c.row.filter(function (it) { return it.kind === "partner" && it.id === co; })[0] : null;
+      return c.x + (q ? q.ax : 0) - t.x;
+    }
+    // Half siblings stand under the couple they descend from, not packed beside the person: the groups of the
+    // father's side left of the person's own boxes (person, partners, full siblings), the mother's right, each
+    // centred under its couple's anchor as far as order and room allow. That is placeGroups with the person's own
+    // boxes as one more group that does not move (a weight that outweighs all others). The bars then stand above
+    // the person's partner lanes, and above the full siblings' bar on their side, staggered by placeGroups' levels
+    // so that a stem ends above a bar that runs past it instead of crossing it; all below the parents' bar.
+    function placeHalves(t, halves) {
+      var wl = -t.dl - UNIT / 2, wr = t.dr + UNIT / 2, own = { ax: (wl + wr) / 2, w: wr - wl, wt: 1e9, list: [] };
+      function side(s) {
+        return halves.filter(function (g) { return g.s === s; }).sort(function (a, b) { return a.ax - b.ax || (a.i - b.i) * s; });
+      }
+      var gs = side(-1).concat([own], side(1));
+      placeGroups(gs, function () { return { w: UNIT, off: UNIT / 2 }; });
+      [-1, 1].forEach(function (s) {
+        var mine = gs.filter(function (g) { return g.s === s; });
+        if (!mine.length) return;
+        var most = Math.max.apply(null, mine.map(function (g) { return g.lv; }));
+        var sib = t.row.some(function (it) { return it.kind === "sib" && it.dx * s > 0; });
+        var low = sib ? GY / 2 + 3 : 12 + 5 * Math.max(0, Math.min(t.nl, 3) - 1), high = GY / 2 + 9;
+        var step = most ? Math.min(6, (high - low) / most) : 0;
+        mine.forEach(function (g) {
+          g.list.forEach(function (id, i) {
+            // Rounded: the weight of the person's own boxes leaves a trace of float noise.
+            var dx = Math.round(g.xs[i] * 100) / 100;
+            t.row.push({ id: id, kind: "half", pa: g.pa, co: g.co, dx: dx, lift: low + step * (most - g.lv) });
+            t.dl = Math.max(t.dl, -dx); t.dr = Math.max(t.dr, dx);
+          });
+        });
+      });
     }
     // On the left side the boxes go outward from right to left; reversing a group keeps the oldest leftmost.
     function reverseTail(list, n) {
@@ -411,33 +471,37 @@
       tail.forEach(function (it, i) { it.gap = i === 0; });
       Array.prototype.push.apply(list, tail);
     }
-    function lay(id, g, left, side, below) {
-      var t = { id: id, kids: [], row: [], side: side }, cur = left;
+    // Lays out person t and its ancestors in coordinates of its own; t.R[k] and t.L[k] are the extents of the boxes
+    // in row g + k and of the lines in the gap above that row.
+    function lay(id, g, side, below) {
+      var t = { id: id, kids: [], row: [], side: side }, ct = { R: [], L: [] };
       if (upOpen(id, g)) {
         var ps = known(id);
         ps.forEach(function (pr, k) {
           var sd = ps.length === 2 ? (k === 0 ? -1 : 1) : (P[pr[0]].s === "f" ? 1 : -1);
-          var c = lay(pr[0], g + 1, cur, sd, id);
+          var c = lay(pr[0], g + 1, sd, id);
+          if (t.kids.length) shiftTree(c, pack(ct, c));
+          merge(ct, c);
           t.kids.push(c);
-          cur = c.r;
         });
       }
-      t.x = t.kids.length ? (t.kids[0].x + t.kids[t.kids.length - 1].x) / 2 : left + UNIT / 2;
-      var r = t.kids.length ? cur : left + UNIT;
+      t.x = t.kids.length ? (t.kids[0].x + t.kids[t.kids.length - 1].x) / 2 : 0;
+      var row = [t.x - UNIT / 2, t.x + UNIT / 2], lines = [t.x, t.x];
       if (g > 0) {
         sideRow(t, g, below, 0, 0);
-        var lo = t.x - t.dl - UNIT / 2;
-        if (lo < left) { shiftTree(t, left - lo); r += left - lo; }
-        r = Math.max(r, t.x + t.dr + UNIT / 2);
+        row = [t.x - t.dl - UNIT / 2, t.x + t.dr + UNIT / 2];
       }
-      t.r = r;
+      // The lines up from this row: to the parents and from the couples of the half siblings.
+      t.kids.forEach(function (c) { lines = span(lines, [c.x, c.x]); });
+      t.row.forEach(function (it) { if (it.kind === "half") lines = span(lines, [t.x + anchorAt(t, it.pa, it.co), t.x + it.dx]); });
+      t.R = [row].concat(ct.R);
+      t.L = [[lines[0] - GX / 2, lines[1] + GX / 2]].concat(ct.L);
       return t;
     }
-    var tree = lay(focus, 0, 0, -1, null), shift = tree.x;
+    var tree = lay(focus, 0, -1, null), shift = tree.x;
 
     // Draws the row beside person t (at x, y): partners, full siblings on the bar of the parents' lines, half
-    // siblings on a bar of their own from the couple they descend from (staggered per group and kept above the
-    // partner lanes, so the lines of two groups never run on top of each other).
+    // siblings on a bar of their own from the couple they descend from, at the height placeHalves gave it.
     function drawRow(t, x, y) {
       var top = y - H / 2, bar = top - GY / 2, fans = {}, order = [];
       t.row.forEach(function (it) {
@@ -455,8 +519,7 @@
       });
       order.forEach(function (k) {
         var it = fans[k].it, a = anchor(t, it.pa, it.co, y);
-        var hb = Math.max(bar + 4, top - 12 - 6 * (t.nl || 0) - 6 * Math.min(it.j, 2));
-        fan(a[0], a[1], hb, fans[k].kids, it.pa + (a[2] ? "," + it.co : ""), "half");
+        fan(a[0], a[1], top - it.lift, fans[k].kids, it.pa + (a[2] ? "," + it.co : ""), "half");
       });
     }
     // Where the line to the children of the couple pa + co starts: in the gap between the two partner boxes
@@ -474,7 +537,8 @@
       var x = t.x - shift, y = -g * (H + GY), top = y - H / 2, bar = top - GY / 2, pbar = bar - 12;
       if (known(t.id).length && g < MAXG) toggle(t.id, "up", x, top, t.kids.length > 0);
       if (g > 0) {
-        if (t.nsib) toggle(t.id, t.side < 0 ? "left" : "right", x + t.side * (t.edge + W / 2), y, sibOpen(t.id));
+        var more = mainLine && t.np > 0;
+        if (t.nsib || more) toggle(t.id, t.side < 0 ? "left" : "right", x + t.side * (t.edge + W / 2), y, sibOpen(t.id), more ? "side" : null);
         drawRow(t, x, y);
       }
       var metas = t.kids.map(function (k) { return linkMeta(t.id, [k.id]); });
@@ -526,15 +590,18 @@
     // centres c keep the order, leave no overlap and have the least squared distance to the anchors, weighted by
     // 1 / width, so a narrow group stays under its anchor and a wide one, whose anchor stays over it anyway, moves.
     // That is an isotonic regression of c minus the room the groups to the left need, solved by pooling adjacent
-    // violators (a pool: weighted sum s, weight n, k groups). Then the bar heights: a group whose bar runs past the
-    // anchor of another group gets the lower bar, so that the other group's stem ends above it instead of crossing.
-    function placeGroups(gs, d) {
+    // violators (a pool: weighted sum s, weight n, k groups); a group may bring its own weight wt. size(c) gives
+    // width w and offset off of one child's block. Then the levels lv: a group whose bar runs past the anchor of
+    // another group gets the bar nearer its children, so that the other group's stem ends before it instead of
+    // crossing it. A group without children (list empty) only takes room. Returns the highest level.
+    function placeGroups(gs, size) {
       var room = 0, pools = [], i, j, k;
       function mean(p) { return p.s / p.n; }
       gs.forEach(function (g, gi) {
         if (gi) room += (gs[gi - 1].w + g.w) / 2 + GAP;
         g.room = room;
-        pools.push({ s: (g.ax - room) / g.w, n: 1 / g.w, k: 1 });
+        var wt = g.wt || 1 / g.w;
+        pools.push({ s: (g.ax - room) * wt, n: wt, k: 1 });
         while (pools.length > 1 && mean(pools[pools.length - 2]) > mean(pools[pools.length - 1])) {
           var last = pools.pop(), prev = pools[pools.length - 1];
           prev.s += last.s; prev.n += last.n; prev.k += last.k;
@@ -542,21 +609,28 @@
       });
       i = 0;
       pools.forEach(function (p) { for (k = 0; k < p.k; k++, i++) gs[i].c = mean(p) + gs[i].room; });
+      // A group a few px beside its anchor would show a kink in the line: it moves onto the anchor if that keeps
+      // half the gap to its neighbours.
+      gs.forEach(function (g, gi) {
+        var d = g.ax - g.c, nb = gs[gi + (d < 0 ? -1 : 1)];
+        if (g.wt || !d || Math.abs(d) >= 8) return;
+        if (!nb || (g.w + nb.w) / 2 + GAP / 2 <= Math.abs(nb.c - g.ax)) g.c = g.ax;
+      });
       gs.forEach(function (g) {
         var left = g.c - g.w / 2;
-        g.xs = g.list.map(function (c) { var cb = block(c.id, d + 1), cx = left + cb.off; left += cb.w; return cx; });
-        g.lo = Math.min(g.ax, g.xs[0]); g.hi = Math.max(g.ax, g.xs[g.xs.length - 1]); g.lv = 0;
+        g.xs = g.list.map(function (c) { var cb = size(c), cx = left + cb.off; left += cb.w; return cx; });
+        g.lo = Math.min(g.ax, g.xs.length ? g.xs[0] : g.ax); g.hi = Math.max(g.ax, g.xs.length ? g.xs[g.xs.length - 1] : g.ax);
+        g.lv = 0;
       });
       for (var n = 0; n < gs.length; n++) {
         for (i = 0; i < gs.length; i++) {
           for (j = 0; j < gs.length; j++) {
-            var covers = i !== j && gs[i].lo < gs[j].ax - 1 && gs[j].ax + 1 < gs[i].hi;
+            var covers = i !== j && gs[j].list.length && gs[i].lo < gs[j].ax - 1 && gs[j].ax + 1 < gs[i].hi;
             if (covers) gs[i].lv = Math.min(2, Math.max(gs[i].lv, gs[j].lv + 1));
           }
         }
       }
-      var most = Math.max.apply(null, gs.map(function (g) { return g.lv; }).concat([0]));
-      gs.forEach(function (g) { g.by = H / 2 + GY / 2 + 9 * (g.lv - most / 2); });
+      return Math.max.apply(null, gs.map(function (g) { return g.lv; }).concat([0]));
     }
     // Block of a person with its partners and open descendants, in px: w is the width, off the distance from the
     // block's left edge to the person, nl the number of partner lanes. A block is at least one UNIT, like a
@@ -573,7 +647,8 @@
       if (downOpen(id, d)) {
         groups = kidGroups(id, row);
         groups.forEach(function (g) { g.w = 0; g.list.forEach(function (c) { g.w += block(c.id, d + 1).w; }); });
-        placeGroups(groups, d);
+        var most = placeGroups(groups, function (c) { return block(c.id, d + 1); });
+        groups.forEach(function (g) { g.by = H / 2 + GY / 2 + 9 * (g.lv - most / 2); });
       }
       var L = lo - GX / 2, R = hi + GX / 2;
       groups.forEach(function (g) { L = Math.min(L, g.c - g.w / 2); R = Math.max(R, g.c + g.w / 2); });
@@ -600,8 +675,7 @@
     var fb = block(focus, 0);
     // Siblings of the focus person: full ones to the left beyond a partner standing there, half ones on the
     // side of the parent they share.
-    sideRow(tree, 0, null, -(fb.lo + W / 2), fb.hi - W / 2);
-    tree.nl = fb.nl;
+    sideRow(tree, 0, null, -(fb.lo + W / 2), fb.hi - W / 2, fb.nl);
     draw(tree, 0);
     if (tree.nsib) toggle(focus, "left", fb.lo, 0, sibOpen(focus));
     drawRow(tree, 0, 0);
@@ -784,9 +858,10 @@
   btn("zoom-out", function () { zoomAt(1 / 1.2, host.clientWidth / 2, host.clientHeight / 2); });
   btn("zoom-reset", function () { if (bbox) fit.apply(null, bbox); });
   var upSel = document.getElementById("tree-up"), downSel = document.getElementById("tree-down");
-  function depth(u, d, sib) {
+  function depth(u, d, sib, main) {
     openUp = {}; openDown = {}; openSib = {};
     if (sib != null) sibAll = sib;
+    if (main != null) mainLine = main;
     up = u; down = d;
     if (upSel) upSel.value = String(u);
     if (downSel) downSel.value = String(d);
@@ -794,8 +869,9 @@
   }
   if (upSel) { up = +upSel.value; upSel.addEventListener("change", function () { depth(+upSel.value, down); }); }
   if (downSel) { down = +downSel.value; downSel.addEventListener("change", function () { depth(up, +downSel.value); }); }
-  btn("tree-expand", function () { depth(99, 99, true); });
-  btn("tree-collapse", function () { depth(0, 0, false); });
+  btn("tree-expand", function () { depth(99, 99, true, false); });
+  btn("tree-mainline", function () { depth(99, 99, false, true); });
+  btn("tree-collapse", function () { depth(0, 0, false, false); });
   window.addEventListener("hashchange", function () {
     var id = location.hash.slice(1);
     if (P[id] && id !== focus) setFocus(id);

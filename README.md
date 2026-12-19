@@ -9,8 +9,9 @@ a checked, browsable, shareable family tree.
 - One **record** per person, family and source; sources live once and are cited by ID.
 - `kinfile check` finds broken data, missing evidence and contradictions and writes a findings report.
 - `kinfile build` renders a static website that works offline (double-click `index.html`), with an
-  interactive tree (parents, children and siblings of every person open and close on their own, or all at once; every
-  partner stands beside the person, children and half siblings hang from the couple they descend from), person pages,
+  interactive tree (parents, children and siblings of every person open and close on their own, all at once, or the
+  main line only; every partner stands beside the person, children and half siblings stand under the couple they
+  descend from), person pages,
   sources with image viewer, timeline, places and open questions.
 - `kinfile build --public` writes a **redacted** edition plus zip: living and private persons become
   placeholders, private passages, private events and locked sources are removed.

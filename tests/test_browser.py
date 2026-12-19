@@ -223,7 +223,9 @@ def stem_of(links: list, kid: str) -> dict | None:
 # - two lines run on top of each other with different dashes (a dotted line on a solid one looks like a second
 #   parent pair);
 # - the stem of one couple's children crosses the bar of another couple's children, or the bars of two couples run
-#   on top of each other (the children would seem to belong to the wrong couple).
+#   on top of each other (the children would seem to belong to the wrong couple);
+# - any upright piece of one family's lines (a stem, a leg, a sibling's line, a partner line) crosses a level piece
+#   of another family's lines.
 GEOM = """(() => {
   const boxes = [...document.querySelectorAll('#tree g.node')].map(g => {
     const t = g.getAttribute('transform').match(/translate\\(([-\\d.e]+),([-\\d.e]+)\\)/), r = g.querySelector('rect');
@@ -281,6 +283,16 @@ GEOM = """(() => {
     if (a.pa >= b.pa) continue;
     for (const s of a.segs) for (const t of b.segs) {
       if (s.y0 === t.y0 && Math.min(s.x1, t.x1) - Math.max(s.x0, t.x0) > 1) problems.push(`bars of ${a.pa} and ${b.pa} run on top of each other`);
+    }
+  }
+  const kin = lines.filter(l => l.pa || l.pair), key = l => l.pa || l.pair;
+  for (const a of kin) for (const s of a.segs) {
+    if (s.y0 !== s.y1) continue;
+    for (const b of kin) {
+      if (b === a || key(b) === key(a)) continue;
+      for (const v of b.segs) {
+        if (v.x0 === v.x1 && v.x0 > s.x0 + 1 && v.x0 < s.x1 - 1 && s.y0 > v.y0 + 1 && s.y0 < v.y1 - 1) problems.push(`line of ${key(b)} crosses the line of ${key(a)}`);
+      }
     }
   }
   return [...new Set(problems)];
@@ -457,6 +469,106 @@ async def tree_families(b, base: str, urls: list) -> None:
         problems = await page.js(GEOM)
         r.check("families: everything open, no mark between two partners, no double line, no crossing", not problems, "; ".join(problems))
     await clean(page, "tree families")
+    urls.extend(x["url"] for x in page.network.values())
+    await page.close()
+
+
+async def tree_half_siblings(b, base: str, urls: list) -> None:
+    """Half siblings stand under the couple they descend from, the parents stand as close as their ancestors allow,
+    and the main line button shows the direct line only."""
+    page = await b.page()
+    await page.size(1600, 1000)
+    ids = "[...document.querySelectorAll('#tree g.node')].map(g => g.getAttribute('data-id'))"
+    focus = "document.querySelector('#tree g.node.focus').getAttribute('data-id')"
+
+    async def view() -> tuple[dict, list, float]:
+        width = await page.js("+document.querySelector('#tree g.node rect').getAttribute('width')")
+        height = await page.js("+document.querySelector('#tree g.node rect').getAttribute('height')")
+        pos = await page.js(NODES)
+        return {i: (x + width / 2, y + height / 2) for i, (x, y) in pos.items()}, await page.js(LINKS), width
+
+    async with page.failing("tree-half-siblings"):
+        await page.open(base + "/index.html#P0075", ready="document.querySelectorAll('#tree g.node').length >= 3")
+        await page.until(f"{focus} === 'P0075'", "the tree does not open on P0075")
+        # Fabian (P0075), partner Greta: his father Vito has a child with Olga (nearer, no family file) and two with
+        # Nadja (farther, married), his mother Mona one with an unknown father and two with Pavel. Vito's mother
+        # Wanda has two more husbands.
+        await click(page, "#tree g.tog[data-id='P0075'][data-dir='left']")
+        await page.until(f"{ids}.includes('P0077')", "the siblings button does not show the half siblings")
+        c, links, width = await view()
+        r.check("half siblings: no two boxes overlap", not overlaps({k: (x - width / 2, y) for k, (x, y) in c.items()}, width),
+                str(overlaps({k: (x - width / 2, y) for k, (x, y) in c.items()}, width)))
+        problems = await page.js(GEOM)
+        r.check("half siblings: no crossing lines, no line through a box, no double line", not problems, "; ".join(problems))
+        for kids, pa in ((["P0077"], "P0070,P0072"), (["P0078", "P0079"], "P0070,P0071")):
+            st = next((x for x in links if "stem" in x["cls"].split() and x["pa"] == pa), None)
+            xs = [c[k][0] for k in kids]
+            r.check(f"half siblings: the children of {pa} stand under their couple",
+                    st is not None and min(xs) - width / 2 <= st["x"] <= max(xs) + width / 2, f"{st} {xs}")
+        st = next((x for x in links if "stem" in x["cls"].split() and x["pa"] == "P0070,P0072"), None)
+        r.check("half siblings: a lone child with room enough stands straight under its couple, no kink in the line",
+                st is not None and abs(st["x"] - c["P0077"][0]) < 0.5, f"{st} {c['P0077']}")
+        # Mona's lines start over Greta, so her children stand right beyond Greta: first the one whose father is
+        # unknown (its line starts below Mona, nearer than the couple's), then those with Pavel.
+        st = next((x for x in links if "stem" in x["cls"].split() and x["pa"] == "P0073"), None)
+        r.check("half siblings: a child of an unknown other parent hangs from below that parent, as near as the partner beside the person allows",
+                st is not None and st["x"] == c["P0073"][0] and st["y"] > c["P0073"][1] and c["P0086"][0] - c["P0076"][0] <= width + 20 + 20 + 1, f"{st} {c}")
+        st = next((x for x in links if "stem" in x["cls"].split() and x["pa"] == "P0073,P0074"), None)
+        r.check("half siblings: the children of P0073,P0074 follow right beyond",
+                st is not None and st["x"] < c["P0080"][0] and c["P0080"][0] - c["P0086"][0] <= width + 20 + 20 + 1, f"{st} {c}")
+        order = ["P0078", "P0079", "P0077", "P0075", "P0076", "P0086", "P0080", "P0081"]
+        r.check("half siblings: in the order of their couples, oldest first, paternal left and maternal right",
+                [c[k][0] for k in order] == sorted(c[k][0] for k in order), str({k: c[k][0] for k in order}))
+        # Wanda's other husbands stand right of her, above the gap between Vito and Mona; nothing of Mona's line
+        # needs that room, so Mona moves in under them instead of standing right of everything of Vito's line.
+        r.check("half siblings: the mother stands beside the father, under the grandmother's other husband",
+                c["P0073"][0] - c["P0070"][0] < 1.5 * (width + 20) and abs(c["P0073"][0] - c["P0084"][0]) < width, str(c))
+        r.check("half siblings: the father's line up to his mother keeps a box gap from the mother's box",
+                c["P0073"][0] - width / 2 - c["P0083"][0] >= 20 - 0.5, str(c))
+
+        # Everything open: the same holds.
+        await page.js("document.getElementById('tree-expand').click()")
+        await page.until(f"{ids}.includes('P0071') && {ids}.includes('P0080')", "expand does not show everything")
+        c, links, width = await view()
+        problems = await page.js(GEOM)
+        r.check("half siblings: everything open, no crossing lines, no overlap",
+                not problems and not overlaps({k: (x - width / 2, y) for k, (x, y) in c.items()}, width), "; ".join(problems))
+
+    async with page.failing("tree-main-line"):
+        # Main line: every ancestor and descendant, no siblings, no ancestor's other partner; the side button of an
+        # ancestor still opens its partners and siblings.
+        await page.js("location.hash = '#P0010'")
+        await page.until(f"{focus} === 'P0010'", "the tree does not move to P0010")
+        r.check("main line: the button is there and says what it does",
+                "Main line" in await page.js("document.getElementById('tree-mainline').getAttribute('aria-label')"))
+        await page.js("document.getElementById('tree-mainline').click()")
+        await page.until(f"{ids}.includes('P0050')", "the main line button does not open the descendants")
+        shown = set(await page.js(ids))
+        line = {"P0010", "P0001", "P0002", "P0020", "P0021", "P0030", "P0031", "P0040", "P0041", "P0042", "P0043", "P0050", "P0051"}
+        others = {"P0003", "P0004", "P0005", "P0022", "P0023", "P0011", "P0012", "P0013", "P0014", "P0015", "P0017", "P0024", "P0025", "P0026"}
+        r.check("main line: all ancestors and descendants with the focus person's and the descendants' partners",
+                line <= shown, str(sorted(line - shown)))
+        r.check("main line: no siblings, no half siblings, no other partner of an ancestor", not (others & shown), str(sorted(others & shown)))
+        problems = await page.js(GEOM)
+        r.check("main line: the lines stay clean", not problems, "; ".join(problems))
+        side = "#tree g.tog[data-id='P0001'][data-dir='left']"
+        r.check("main line: an ancestor with hidden partners has a side button that says so",
+                "partners" in (await page.js(f"document.querySelector(\"{side}\").getAttribute('aria-label')") or ""))
+        await click(page, side)
+        await page.until(f"{ids}.includes('P0003')", "the side button does not show the ancestor's partners")
+        shown = set(await page.js(ids))
+        r.check("main line: the side button opens that ancestor's partners and siblings, no one else's",
+                {"P0003", "P0004", "P0024", "P0025", "P0026"} <= shown and not ({"P0022", "P0023", "P0005", "P0011"} & shown), str(sorted(shown)))
+        await page.js("document.getElementById('tree-expand').click()")
+        await page.until(f"{ids}.includes('P0022')", "expand does not leave the main line mode")
+        r.check("main line: expand shows every partner again", {"P0005", "P0022", "P0023"} <= set(await page.js(ids)))
+        await page.js("document.getElementById('tree-mainline').click()")
+        await page.until(f"!{ids}.includes('P0022')", "the main line button does not hide the other partners")
+        await page.js("document.getElementById('tree-collapse').click()")
+        await page.js("document.getElementById('tree-up').value = '3'; document.getElementById('tree-up').dispatchEvent(new Event('change'))")
+        await page.until(f"{ids}.includes('P0020')", "the generation setting does not open the ancestors")
+        r.check("main line: collapse leaves the mode, the ancestors' partners come back", "P0022" in await page.js(ids), str(await page.js(ids)))
+    await clean(page, "tree half siblings and main line")
     urls.extend(x["url"] for x in page.network.values())
     await page.close()
 
@@ -987,6 +1099,7 @@ async def main() -> None:
             await full_tree_and_other_pages(b, intern.as_uri(), urls)
             await tree_partners(b, tree_intern.as_uri(), urls)
             await tree_families(b, tree_intern.as_uri(), urls)
+            await tree_half_siblings(b, tree_intern.as_uri(), urls)
             await tree_partners_public(b, tree_public.as_uri(), urls)
             await map_page(b, intern.as_uri(), urls, False)
             await map_page(b, public.as_uri(), urls, True)
