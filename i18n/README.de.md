@@ -9,8 +9,9 @@ einen geprüften, durchsuchbaren und teilbaren Stammbaum.
 - Eine **Akte** je Person, Familie und Quelle; jede Quelle liegt einmal vor und wird per ID zitiert.
 - `kinfile check` findet kaputte Daten, fehlende Belege und Widersprüche und schreibt einen Bericht.
 - `kinfile build` erzeugt eine statische Website, die offline funktioniert (Doppelklick auf `index.html`):
-  interaktiver Stammbaum (Eltern, Kinder und Geschwister jeder Person einzeln oder alles auf einmal auf- und zuklappbar;
-  jeder Partner steht neben der Person, Kinder und Halbgeschwister hängen am Paar, von dem sie abstammen),
+  interaktiver Stammbaum (Eltern, Kinder und Geschwister jeder Person einzeln, alles auf einmal oder nur der Hauptbaum
+  auf- und zuklappbar; jeder Partner steht neben der Person, Kinder und Halbgeschwister stehen unter dem Paar, von dem
+  sie abstammen),
   Personenseiten, Quellen mit Bildbetrachter, Zeitstrahl, Orte, offene Fragen.
 - `kinfile build --public` erzeugt eine **geschwärzte** Ausgabe samt zip: Lebende und private Personen
   werden Platzhalter, private Stellen, private Ereignisse und gesperrte Quellen fallen weg.

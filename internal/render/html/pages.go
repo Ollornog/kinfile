@@ -47,7 +47,7 @@ type treeData struct {
 // treeTexts are the UI strings the tree script needs, without the "ui." prefix.
 var treeTexts = []string{"ui.openfile", "ui.living", "ui.private", "ui.parents", "ui.children", "ui.partners",
 	"ui.siblings", "ui.none", "ui.focus", "ui.unknownp", "ui.showparents", "ui.hideparents", "ui.showchildren",
-	"ui.hidechildren", "ui.showsiblings", "ui.hidesiblings",
+	"ui.hidechildren", "ui.showsiblings", "ui.hidesiblings", "ui.showside", "ui.hideside",
 	"ui.names", "ui.callname", "ui.birthname", "ui.marriedname", "ui.aka", "ui.implicitcouple"}
 
 func (s *site) index() error {
