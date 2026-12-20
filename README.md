@@ -33,10 +33,10 @@ Dependencies: `gopkg.in/yaml.v3`, `github.com/yuin/goldmark`, the Go standard li
 
 | Command | What it does |
 |---|---|
-| `kinfile check [dir]` | Load and check everything, write the report (`report_file`, default `FINDINGS.md`) into the archive root. Exit code 1 if there are errors. |
+| `kinfile check [dir] [--full]` | Load and check everything, write the report (`report_file`, default `FINDINGS.md`) into the archive root. Exit code 1 if there are errors. `--full` reads every sealed original instead of trusting the checksum cache. |
 | `kinfile build [dir] [--public]` | Render HTML to `<output>/<output_internal>/` or `<output>/<output_public>/` (+ `.zip`). |
 | `kinfile gedcom [dir] [--public]` | Write `<output>/kinfile.ged` or `<output>/kinfile-public.ged`. |
-| `kinfile seal [dir] [--force] [--dry-run]` | Write `original/SHA256SUMS` per source. New files are added; changed or missing files are reported and only re-sealed with `--force`. |
+| `kinfile seal [dir] [--force] [--dry-run] [--full]` | Write `original/SHA256SUMS` per source. New files are added; changed or missing files are reported and only re-sealed with `--force`. `--full` reads every original instead of trusting the checksum cache. |
 | `kinfile fix-names [dir] [--dry-run]` | Rename folders and files to `<ID>_<slug>`. |
 | `kinfile new person\|family\|source [dir]` | Create the next free ID with a skeleton. |
 
@@ -209,6 +209,19 @@ drawn nor listed.
 The report is grouped by level, then by person, family and source, with links to the files. It contains no
 timestamp, so it can live under version control.
 
+**Checksum cache.** `check`, `build` and `seal` compare every sealed original with `original/SHA256SUMS`. So that
+slow storage (a network or FUSE mount) is not read in full on every run, the checksums are cached in
+`.kinfile-hashcache.json` in the archive root together with each file's size and modification time (mtime): an
+original whose size and mtime are unchanged is not read again, its cached checksum is compared instead. This finds
+edits, replaced scans and files overwritten by a sync, because they change size or mtime. It does **not** find a
+change that keeps both, such as silent corruption on the disk or an edit whose mtime was put back. `kinfile check
+--full` and `kinfile seal --full` read and verify every original and refresh the cache; run one of them now and
+then and before you rely on the seal, for example before copying the archive. A file written less than two seconds
+before it is read is not cached, because coarse timestamps could hide a second write. The inode number is not part
+of the key, since network and FUSE mounts may hand out new numbers after a remount. `check` and `seal` print how
+many originals they read and how many they took from the cache. Deleting the cache is safe: the next run reads
+everything once.
+
 ## Public edition
 
 Everything public is derived from one redacted copy of the archive, so HTML, embedded JSON, GEDCOM and the zip
@@ -250,6 +263,9 @@ zip contents, for names, birth dates and texts of the living and private test pe
   block per couple under that couple. A parent link with `status: hypothesis` is dotted, only on its own piece of
   the line; the "?" button explains the marks.
 - GEDCOM has no "one of" date; `1918/1919` is exported as `BET 1918 AND 1919`.
+- Without `--full`, a changed original is only found if its size or modification time changed (see Checks).
+- `build --public` copies every shared original into its folder and reads the copies again for the zip; on slow
+  storage that is the slowest step of a build.
 
 ## License
 
