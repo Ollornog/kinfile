@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Checksum cache: `seal`, `check` and `build` keep each original's size, modification time and SHA-256 in
+  `.kinfile-hashcache.json` in the archive root and read an original again only if its size or modification time
+  changed (files written less than two seconds before the read are not cached). On a synthetic archive with
+  200 MiB of sealed originals, the chain `fix-names, seal, check, build, build --public` now reads 403 MiB instead
+  of 1202 MiB. `check` and `seal` print how many originals they read and how many came from the cache. A change
+  that keeps size and modification time (silent disk corruption, an edit with its mtime put back) is not found
+  without `--full`; see Checks in the README.
+- `kinfile check --full` and `kinfile seal --full` read and verify every original and refresh the cache.
 - Tree: every partner of every shown person. Ancestors show their other partners on the outer side (father's line
   left, mother's right), descendants stand beside their partners and their children hang from the couple, grouped
   per partner as for the focus person; the layout counts the partner boxes, so nothing overlaps.

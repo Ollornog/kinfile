@@ -58,6 +58,8 @@ type checker struct {
 	a        *model.Archive
 	lang     string
 	findings []Finding
+	// hash returns the SHA-256 of an archive file (relative path).
+	hash func(rel string) (string, error)
 }
 
 func (c *checker) add(sev Severity, code, kind, id, file string, args ...any) {
@@ -73,10 +75,21 @@ var idPattern = map[string]*regexp.Regexp{
 
 var idForm = map[string]string{"person": "P0000", "family": "F0000", "source": "Q0000"}
 
-// Run checks a loaded archive and returns findings sorted by severity, kind, ID and path.
+// Run checks a loaded archive and returns findings sorted by severity, kind, ID and path. Every sealed original is
+// read and hashed.
 func Run(r *load.Result) []Finding {
+	return RunWith(r, nil)
+}
+
+// RunWith is Run with the checksums of sealed originals taken from h, which may answer unchanged files from its
+// cache (see seal.Hasher). A nil h reads every file.
+func RunWith(r *load.Result, h *seal.Hasher) []Finding {
 	a := r.Archive
 	c := &checker{a: a, lang: a.Config.Lang}
+	c.hash = func(rel string) (string, error) { return seal.HashFile(filepath.Join(a.Root, filepath.FromSlash(rel))) }
+	if h != nil {
+		c.hash = h.Hash
+	}
 	for _, p := range r.Problems {
 		kind, id := c.guessKind(p.Path)
 		if p.Code == "yaml" {
@@ -390,7 +403,7 @@ func (c *checker) originals(s *model.Source) {
 			c.add(Notice, "unsealed", k, id, f, file)
 			continue
 		}
-		got, err := seal.HashFile(filepath.Join(c.a.Root, filepath.FromSlash(file)))
+		got, err := c.hash(file)
 		if err != nil || got != want {
 			c.add(Error, "original_modified", k, id, f, file)
 		}

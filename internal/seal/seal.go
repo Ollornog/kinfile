@@ -45,6 +45,15 @@ type Options struct {
 	Force bool
 	// DryRun computes the changes without writing.
 	DryRun bool
+	// Hasher answers unchanged files from the checksum cache. Nil reads every file.
+	Hasher *Hasher
+}
+
+func (o Options) hash(a *model.Archive, rel string) (string, error) {
+	if o.Hasher == nil {
+		return HashFile(filepath.Join(a.Root, filepath.FromSlash(rel)))
+	}
+	return o.Hasher.Hash(rel)
 }
 
 // Archive seals every source with an original folder. It returns all changes; changed and missing
@@ -82,7 +91,7 @@ func Source(a *model.Archive, s *model.Source, opt Options) ([]Change, error) {
 	for _, f := range s.Originals {
 		name := strings.TrimPrefix(f, prefix)
 		present[name] = true
-		h, err := HashFile(filepath.Join(a.Root, filepath.FromSlash(f)))
+		h, err := opt.hash(a, f)
 		if err != nil {
 			return nil, err
 		}

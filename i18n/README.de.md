@@ -33,10 +33,10 @@ Abhängigkeiten: `gopkg.in/yaml.v3`, `github.com/yuin/goldmark`, Go-Standardbibl
 
 | Befehl | Wirkung |
 |---|---|
-| `kinfile check [ordner]` | Alles laden und prüfen, Bericht (`report_file`, Standard `FINDINGS.md`) in die Wurzel schreiben. Exit-Code 1 bei Fehlern. |
+| `kinfile check [ordner] [--full]` | Alles laden und prüfen, Bericht (`report_file`, Standard `FINDINGS.md`) in die Wurzel schreiben. Exit-Code 1 bei Fehlern. `--full` liest jedes versiegelte Original, statt dem Prüfsummen-Zwischenspeicher zu vertrauen. |
 | `kinfile build [ordner] [--public]` | HTML nach `<output>/<output_internal>/` bzw. `<output>/<output_public>/` (+ `.zip`). |
 | `kinfile gedcom [ordner] [--public]` | `<output>/kinfile.ged` bzw. `<output>/kinfile-public.ged`. |
-| `kinfile seal [ordner] [--force] [--dry-run]` | `original/SHA256SUMS` je Quelle schreiben. Neue Dateien kommen dazu; geänderte oder fehlende werden gemeldet und nur mit `--force` neu versiegelt. |
+| `kinfile seal [ordner] [--force] [--dry-run] [--full]` | `original/SHA256SUMS` je Quelle schreiben. Neue Dateien kommen dazu; geänderte oder fehlende werden gemeldet und nur mit `--force` neu versiegelt. `--full` liest jedes Original, statt dem Prüfsummen-Zwischenspeicher zu vertrauen. |
 | `kinfile fix-names [ordner] [--dry-run]` | Ordner und Dateien auf `<ID>_<slug>` umbenennen. |
 | `kinfile new person\|family\|source [ordner]` | Nächste freie ID mit Gerüst anlegen. |
 
@@ -215,6 +215,21 @@ nur in Ereignissen verborgener Personen vorkommen, werden weder gezeichnet noch 
 Der Bericht ist nach Stufe, dann nach Person, Familie und Quelle gruppiert und verlinkt die Dateien. Er
 enthält keinen Zeitstempel und kann daher versioniert werden.
 
+**Prüfsummen-Zwischenspeicher.** `check`, `build` und `seal` vergleichen jedes versiegelte Original mit
+`original/SHA256SUMS`. Damit langsamer Speicher (ein Netz- oder FUSE-Laufwerk) nicht bei jedem Lauf ganz gelesen
+wird, liegen die Prüfsummen mit Größe und Änderungszeit (mtime) jeder Datei in `.kinfile-hashcache.json` in der
+Wurzel des Archivs: Ein Original mit unveränderter Größe und mtime wird nicht erneut gelesen, verglichen wird seine
+gespeicherte Prüfsumme. Das findet Bearbeitungen, ersetzte Scans und von einer Synchronisierung überschriebene
+Dateien, weil sie Größe oder mtime ändern. Es findet **keine** Änderung, die beides gleich lässt, etwa einen
+stillen Fehler auf dem Datenträger oder eine Bearbeitung, deren mtime zurückgesetzt wurde. `kinfile check --full`
+und `kinfile seal --full` lesen und prüfen jedes Original und erneuern den Zwischenspeicher; einen davon ab und zu
+laufen lassen und immer, bevor man sich auf das Siegel verlässt, etwa vor dem Kopieren des Archivs. Eine Datei, die
+weniger als zwei Sekunden vor dem Lesen geschrieben wurde, kommt nicht in den Zwischenspeicher, weil grobe
+Zeitstempel ein zweites Schreiben verbergen könnten. Die Inode-Nummer gehört nicht zum Schlüssel, weil Netz- und
+FUSE-Laufwerke nach dem erneuten Einhängen neue Nummern vergeben können. `check` und `seal` geben aus, wie viele
+Originale sie gelesen und wie viele sie aus dem Zwischenspeicher genommen haben. Den Zwischenspeicher zu löschen
+ist gefahrlos: Der nächste Lauf liest einmal alles.
+
 ## Öffentliche Ausgabe
 
 Alles Öffentliche entsteht aus einer einzigen geschwärzten Kopie des Archivs; HTML, eingebettetes JSON,
@@ -257,6 +272,10 @@ Ausgabedatei samt zip-Inhalt nach Namen, Geburtsdaten und Texten der lebenden un
   näheren Partner. Kinder hängen als Block je Paar unter diesem Paar. Eine Elternverbindung mit
   `status: hypothesis` ist gepunktet, nur auf ihrem eigenen Stück der Linie; der „?“-Knopf erklärt die Zeichen.
 - GEDCOM kennt kein „oder“-Datum; `1918/1919` wird als `BET 1918 AND 1919` exportiert.
+- Ohne `--full` wird ein geändertes Original nur gefunden, wenn sich Größe oder Änderungszeit geändert haben (siehe
+  Prüfungen).
+- `build --public` kopiert jedes freigegebene Original in seinen Ordner und liest die Kopien für das Zip noch einmal;
+  auf langsamem Speicher ist das der langsamste Schritt eines Builds.
 
 ## Lizenz
 

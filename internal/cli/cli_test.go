@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Ollornog/kinfile/internal/version"
 )
@@ -171,6 +172,7 @@ func readTree(t *testing.T, root string) []outFile {
 
 func TestPublicBuildLeaksNothing(t *testing.T) {
 	dir := copyTestdata(t)
+	ageFiles(t, dir) // so the checksum cache (it lists folder names) is filled and could leak
 	if code, out := run(t, "build", dir, "--public"); code != 0 {
 		t.Fatal(out)
 	}
@@ -186,6 +188,9 @@ func TestPublicBuildLeaksNothing(t *testing.T) {
 	for _, f := range files {
 		if strings.Contains(f.name, "oeffentlich.zip!") {
 			sawZip = true
+		}
+		if strings.Contains(f.name, ".kinfile-hashcache") {
+			t.Errorf("checksum cache in the output: %s", f.name)
 		}
 		if bytes.Contains(f.data, []byte(`id="kf-data"`)) {
 			sawJSON = true
@@ -342,6 +347,75 @@ func TestSeal(t *testing.T) {
 	}
 	if code, out := run(t, "seal", dir); code != 0 || !strings.Contains(out, "nothing changed") {
 		t.Errorf("seal after force: %d %s", code, out)
+	}
+}
+
+// ageFiles dates every file of the archive an hour back, outside the window in which the checksum cache distrusts
+// fresh files.
+func ageFiles(t *testing.T, dir string) {
+	t.Helper()
+	when := time.Now().Add(-time.Hour)
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		return os.Chtimes(p, when, when)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChecksumCacheAndFull(t *testing.T) {
+	dir := copyTestdata(t)
+	ageFiles(t, dir)
+	const modified = "Original seit dem Versiegeln verändert"
+	report := func() string {
+		b, _ := os.ReadFile(filepath.Join(dir, "MELDUNGEN.md"))
+		return string(b)
+	}
+	if _, out := run(t, "seal", dir); !strings.Contains(out, "added Q0003") || strings.Contains(out, "unchanged by size") {
+		t.Fatalf("first seal: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".kinfile-hashcache.json")); err != nil {
+		t.Fatal("seal wrote no checksum cache")
+	}
+	_, out := run(t, "check", dir)
+	if !strings.Contains(out, "checksums: 0 original(s) read") || !strings.Contains(out, "kinfile check --full reads all") {
+		t.Errorf("check after seal read originals again: %s", out)
+	}
+
+	// Same size, same mtime, other content: the fast path does not see it, --full does.
+	scan := filepath.Join(dir, "quellen", "Q0001_1906_geburtsregister-kleinweiler-17", "original", "scan-seite-1.png")
+	fi, err := os.Stat(scan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(scan)
+	b[0] ^= 0xff
+	if err := os.WriteFile(scan, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(scan, fi.ModTime(), fi.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	run(t, "check", dir)
+	if strings.Contains(report(), modified) {
+		t.Error("fast check read a file whose size and mtime are unchanged")
+	}
+	if code, out := run(t, "seal", dir); code != 0 || !strings.Contains(out, "nothing changed") {
+		t.Errorf("fast seal: %d %s", code, out)
+	}
+	if code, out := run(t, "seal", dir, "--full"); code != 1 || !strings.Contains(out, "changed Q0001") {
+		t.Errorf("seal --full does not see the changed original: %d %s", code, out)
+	}
+	if _, out := run(t, "check", "--full", dir); !strings.Contains(report(), modified) || strings.Contains(out, "unchanged by size") {
+		t.Errorf("check --full does not see the changed original: %s", out)
+	}
+	// The full run refreshed the cache, so the fast check keeps reporting the change.
+	run(t, "check", dir)
+	if !strings.Contains(report(), modified) {
+		t.Error("fast check after check --full forgot the changed original")
 	}
 }
 

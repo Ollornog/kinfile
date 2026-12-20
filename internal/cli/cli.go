@@ -28,15 +28,19 @@ var Version = version.Version
 const usage = `kinfile - genealogy archive of Markdown files with YAML front matter
 
 Usage:
-  kinfile check [dir]                     check the archive, write the findings report
+  kinfile check [dir] [--full]            check the archive, write the findings report
   kinfile build [dir] [--public]          render the static HTML site
   kinfile gedcom [dir] [--public]         export GEDCOM 5.5.1
-  kinfile seal [dir] [--force] [--dry-run] record checksums of source originals
+  kinfile seal [dir] [--force] [--dry-run] [--full]
+                                          record checksums of source originals
   kinfile fix-names [dir] [--dry-run]     rename folders and files to <ID>_<slug>
   kinfile new person|family|source [dir]  create the next free ID with a skeleton
   kinfile version
 
 dir defaults to the current directory.
+
+Checksums of originals are cached in .kinfile-hashcache.json: a file whose size and
+modification time are unchanged is not read again. --full reads and verifies every file.
 `
 
 // errFindings signals exit code 1 without an extra message.
@@ -106,20 +110,38 @@ func parse(name string, args []string, setup func(fs *flag.FlagSet)) (string, er
 	return ".", nil
 }
 
-func loadChecked(dir string) (*load.Result, []check.Finding, error) {
+// loadChecked loads and checks the archive. Checksums of originals come from the cache unless full is set; the
+// cache is refreshed afterwards.
+func loadChecked(dir string, full bool) (*load.Result, []check.Finding, *seal.Hasher, error) {
 	r, err := load.Load(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return r, check.Run(r), nil
+	h := seal.NewHasher(r.Archive.Root, full)
+	fs := check.RunWith(r, h)
+	if err := h.Save(); err != nil {
+		return nil, nil, nil, err
+	}
+	return r, fs, h, nil
+}
+
+// hashSummary tells how many originals were read and how many were taken from the cache.
+func hashSummary(out io.Writer, h *seal.Hasher, cmd string) {
+	if h.Reused == 0 {
+		fmt.Fprintf(out, "checksums: %d original(s) read\n", h.Read)
+		return
+	}
+	fmt.Fprintf(out, "checksums: %d original(s) read, %d unchanged by size and time (not read; kinfile %s --full reads all)\n",
+		h.Read, h.Reused, cmd)
 }
 
 func runCheck(args []string, out io.Writer) error {
-	dir, err := parse("check", args, func(*flag.FlagSet) {})
+	var full bool
+	dir, err := parse("check", args, func(fs *flag.FlagSet) { fs.BoolVar(&full, "full", false, "") })
 	if err != nil {
 		return err
 	}
-	r, fs, err := loadChecked(dir)
+	r, fs, h, err := loadChecked(dir, full)
 	if err != nil {
 		return err
 	}
@@ -131,6 +153,7 @@ func runCheck(args []string, out io.Writer) error {
 	n := check.Count(fs)
 	fmt.Fprintf(out, "%d people, %d families, %d sources, %d pages\n", len(a.People), len(a.Families), len(a.Sources), len(a.Pages))
 	fmt.Fprintf(out, "❌ errors: %d · ⚠️ evidence missing: %d · ℹ️ notices: %d\nreport: %s\n", n[0], n[1], n[2], report)
+	hashSummary(out, h, "check")
 	if check.HasErrors(fs) {
 		return errFindings
 	}
@@ -151,7 +174,7 @@ func runBuild(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	r, fs, err := loadChecked(dir)
+	r, fs, _, err := loadChecked(dir, false)
 	if err != nil {
 		return err
 	}
@@ -314,10 +337,11 @@ func zipDir(dir, zipPath string) error {
 }
 
 func runSeal(args []string, out io.Writer) error {
-	var force, dry bool
+	var force, dry, full bool
 	dir, err := parse("seal", args, func(fs *flag.FlagSet) {
 		fs.BoolVar(&force, "force", false, "")
 		fs.BoolVar(&dry, "dry-run", false, "")
+		fs.BoolVar(&full, "full", false, "")
 	})
 	if err != nil {
 		return err
@@ -326,10 +350,17 @@ func runSeal(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	changes, err := seal.Archive(r.Archive, seal.Options{Force: force, DryRun: dry})
+	h := seal.NewHasher(r.Archive.Root, full)
+	changes, err := seal.Archive(r.Archive, seal.Options{Force: force, DryRun: dry, Hasher: h})
 	if err != nil {
 		return err
 	}
+	if !dry {
+		if err := h.Save(); err != nil {
+			return err
+		}
+	}
+	hashSummary(out, h, "seal")
 	problems := 0
 	for _, c := range changes {
 		sym := "✅"
