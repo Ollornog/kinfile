@@ -37,6 +37,8 @@
 2 CONT
 2 CONT Fritz war Schmied in Kleinweiler [Q0003: S. 1]. Er heiratete 1905 [P0002], siehe [F0001].
 2 CONT Ein Foto aus dem Turnverein zeigt ihn [Q0004].
+2 CONT Ein [Brief vom Onkel](../../../nachbarordner/briefe/brief-vom-onkel.txt) liegt neben dem Archiv,
+2 CONT weitere Briefe im [Ordner](../../../nachbarordner/briefe/).
 0 @P0002@ INDI
 1 NAME Auguste /Brömmel/
 2 GIVN Auguste

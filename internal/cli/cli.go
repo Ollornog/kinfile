@@ -14,6 +14,7 @@ import (
 
 	"github.com/Ollornog/kinfile/internal/check"
 	"github.com/Ollornog/kinfile/internal/gedcom"
+	"github.com/Ollornog/kinfile/internal/linked"
 	"github.com/Ollornog/kinfile/internal/load"
 	"github.com/Ollornog/kinfile/internal/model"
 	"github.com/Ollornog/kinfile/internal/redact"
@@ -183,13 +184,20 @@ func runBuild(args []string, out io.Writer) error {
 		a = redact.Public(a)
 	}
 	outDir := outputDir(a, public)
-	if err := html.PrepareDir(outDir); err != nil {
+	// The internal edition keeps its copies of linked files outside the archive, so unchanged ones are not
+	// written again; the public edition is cleared completely and never holds such copies.
+	var keep []string
+	if !public {
+		keep = []string{linked.Dir}
+	}
+	if err := html.PrepareDir(outDir, keep...); err != nil {
 		return err
 	}
-	files, err := html.Build(a, html.Options{OutDir: outDir, Findings: fs, Version: Version})
+	res, err := html.Build(a, html.Options{OutDir: outDir, Findings: fs, Version: Version})
 	if err != nil {
 		return err
 	}
+	files := res.Files
 	if public {
 		// The public GEDCOM sits inside the public folder so the folder and zip stay self-contained.
 		ged := filepath.Join(outDir, "kinfile-public.ged")
@@ -214,6 +222,10 @@ func runBuild(args []string, out io.Writer) error {
 		return nil
 	}
 	fmt.Fprintf(out, "internal edition: %s (%d files)\nopen %s\n", outDir, len(files), filepath.Join(outDir, "index.html"))
+	if st := res.Linked; st.Copied+st.Unchanged+st.Removed > 0 {
+		fmt.Fprintf(out, "linked files outside the archive: %d copied, %d unchanged, %d removed (%s/)\n",
+			st.Copied, st.Unchanged, st.Removed, linked.Dir)
+	}
 	return nil
 }
 

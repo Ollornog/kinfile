@@ -34,7 +34,7 @@ Abhängigkeiten: `gopkg.in/yaml.v3`, `github.com/yuin/goldmark`, Go-Standardbibl
 | Befehl | Wirkung |
 |---|---|
 | `kinfile check [ordner] [--full]` | Alles laden und prüfen, Bericht (`report_file`, Standard `FINDINGS.md`) in die Wurzel schreiben. Exit-Code 1 bei Fehlern. `--full` liest jedes versiegelte Original, statt dem Prüfsummen-Zwischenspeicher zu vertrauen. |
-| `kinfile build [ordner] [--public]` | HTML nach `<output>/<output_internal>/` bzw. `<output>/<output_public>/` (+ `.zip`). |
+| `kinfile build [ordner] [--public]` | HTML nach `<output>/<output_internal>/` bzw. `<output>/<output_public>/` (+ `.zip`). Die interne Ausgabe kopiert verlinkte Dateien von außerhalb des Archivs nach `linked/` (siehe Dateien außerhalb des Archivs). |
 | `kinfile gedcom [ordner] [--public]` | `<output>/kinfile.ged` bzw. `<output>/kinfile-public.ged`. |
 | `kinfile seal [ordner] [--force] [--dry-run] [--full]` | `original/SHA256SUMS` je Quelle schreiben. Neue Dateien kommen dazu; geänderte oder fehlende werden gemeldet und nur mit `--force` neu versiegelt. `--full` liest jedes Original, statt dem Prüfsummen-Zwischenspeicher zu vertrauen. |
 | `kinfile fix-names [ordner] [--dry-run]` | Ordner und Dateien auf `<ID>_<slug>` umbenennen. |
@@ -210,7 +210,7 @@ nur in Ereignissen verborgener Personen vorkommen, werden weder gezeichnet noch 
 |---|---|
 | ❌ Fehler | Frontmatter nicht lesbar, ID fehlt oder doppelt, unbekannte Verweise (Frontmatter und Text), fehlende Akte, geänderte oder fehlende versiegelte Originale, unbekannter Ereignistyp, ungültiges Datum oder ungültiger Wert |
 | ⚠️ Beleg fehlt | Pflichtereignis fehlt (Geburt; Tod bei `living: false`; Heirat bei `type: marriage`), Ereignis oder Elternverweis ohne Quelle, Pflichtereignis ohne Datum oder Ort |
-| ℹ️ Hinweis | Ort in einem Ereignis ohne Koordinaten unter `places:` (nur wenn das Archiv ein Ortsverzeichnis führt), widersprüchliche Pflichtereignisse ohne `preferred`, veralteter Ordnername, Quelle ohne Datei und URL, Person ohne jede Beziehung, Quelle nennt eine Person, deren Ereignisse sie nicht zitieren, verbotene Zeichen, unversiegelte Originale, öffentlicher Text nennt eine geschwärzte Person mit einem Vornamen, den auch eine sichtbare Person trägt |
+| ℹ️ Hinweis | Ort in einem Ereignis ohne Koordinaten unter `places:` (nur wenn das Archiv ein Ortsverzeichnis führt), widersprüchliche Pflichtereignisse ohne `preferred`, veralteter Ordnername, Quelle ohne Datei und URL, Person ohne jede Beziehung, Quelle nennt eine Person, deren Ereignisse sie nicht zitieren, verbotene Zeichen, unversiegelte Originale, öffentlicher Text nennt eine geschwärzte Person mit einem Vornamen, den auch eine sichtbare Person trägt, Verweis auf einen Ordner, eine fehlende Datei oder einen symbolischen Link außerhalb des Archivs (nicht kopiert, siehe Dateien außerhalb des Archivs) |
 
 Der Bericht ist nach Stufe, dann nach Person, Familie und Quelle gruppiert und verlinkt die Dateien. Er
 enthält keinen Zeitstempel und kann daher versioniert werden.
@@ -229,6 +229,32 @@ Zeitstempel ein zweites Schreiben verbergen könnten. Die Inode-Nummer gehört n
 FUSE-Laufwerke nach dem erneuten Einhängen neue Nummern vergeben können. `check` und `seal` geben aus, wie viele
 Originale sie gelesen und wie viele sie aus dem Zwischenspeicher genommen haben. Den Zwischenspeicher zu löschen
 ist gefahrlos: Der nächste Lauf liest einmal alles.
+
+## Dateien außerhalb des Archivs
+
+Eine Akte oder Seite darf auf ein Original verweisen, das in einem Ordner neben dem Archiv liegt, statt eine Kopie
+darin zu halten, etwa `[Brief 1923](../../../briefe/1923-brief.pdf)` (relativ zur Markdown-Datei, wie jeder Verweis).
+Die **interne Ausgabe** kopiert jede solche Datei nach `linked/<hash>/<dateiname>` in ihren Ordner und verweist auf
+die Kopie, damit der Ordner in sich vollständig ist: Er öffnet sich offline per Doppelklick und lässt sich ohne die
+Nachbarordner auf einen Webserver legen. `<hash>` sind die ersten 12 Hex-Stellen der SHA-256 des Verweisziels relativ
+zur Archivwurzel; zwei gleichnamige Dateien stoßen so nicht zusammen, und der Originalname bleibt lesbar.
+
+- Kopiert werden nur relative Verweise auf **reguläre Dateien** außerhalb der Archivwurzel. Verweise ins Archiv,
+  URLs (`https:`, `mailto:` …) und absolute Pfade bleiben, wie sie sind.
+- Ein Verweis auf einen **Ordner**, eine **fehlende** Datei oder einen **symbolischen Link** (oder eine andere
+  Sonderdatei) wird nicht kopiert und bleibt wie geschrieben; `kinfile check` meldet jeden davon als Hinweis, nie als
+  Fehler. Auf einen symbolischen Link geprüft wird nur der letzte Teil des Pfads: Ordner auf dem Weg, auch die
+  Archivwurzel und der Nachbarordner, dürfen symbolische Links sein. Zum Veröffentlichen die echte Datei verlinken.
+- Eine Kopie wird nur neu geschrieben, wenn sich Größe oder Änderungszeit des Originals geändert haben oder die Kopie
+  fehlt; Kopien, die kein Verweis mehr braucht, werden gelöscht. kinfile fasst in der Ausgabe nur `linked/` an und
+  außerhalb der Ausgabe nichts. Ein Original, das weniger als zwei Sekunden vor dem Bauen geschrieben wurde, wird
+  beim nächsten Mal erneut kopiert (grobe Zeitstempel). Der Build gibt aus, wie viele Dateien er kopiert, behalten
+  und entfernt hat.
+- Die Nachbarordner müssen dort vorhanden sein, wo gebaut wird: neben das Archiv an dieselbe relative Stelle kopieren
+  oder einhängen, sonst bleiben die Verweise wie geschrieben und führen ins Leere.
+- Die **öffentliche Ausgabe kopiert nie** Dateien von außerhalb des Archivs: Ihre Verweise werden zurückgehalten wie
+  jede Datei, die sie nicht veröffentlicht (der Leck-Test prüft den Inhalt einer verlinkten Datei). Das öffentliche
+  GEDCOM behält den Aktentext mit dem Verweis, wie er geschrieben ist.
 
 ## Öffentliche Ausgabe
 

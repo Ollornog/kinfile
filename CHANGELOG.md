@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Files outside the archive: the internal edition copies every regular file that a record or page links relatively
+  outside the archive root into `linked/<hash>/<file name>` and links the copy, so the edition is complete on its own
+  (offline and on a web server, without the neighbouring folders). A copy is written only when the original's size or
+  modification time changed; copies no link needs any more are removed, nothing else in the output is touched. Links
+  to folders, missing files and symbolic links stay as written and are notices of `kinfile check`. The public
+  edition never copies such files; the leak test covers a linked file's content.
 - Checksum cache: `seal`, `check` and `build` keep each original's size, modification time and SHA-256 in
   `.kinfile-hashcache.json` in the archive root and read an original again only if its size or modification time
   changed (files written less than two seconds before the read are not cached). On a synthetic archive with
