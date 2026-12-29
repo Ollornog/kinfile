@@ -21,11 +21,22 @@ import (
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
-// copyTestdata copies testdata/archive into a temporary folder (commands write into the archive).
+// neighbour is the folder next to the test archive that holds a file linked from a record (outside the archive).
+const neighbour = "nachbarordner"
+
+// copyTestdata copies testdata/archive and the neighbouring folder into a temporary folder (commands write into
+// the archive) and returns the archive's copy.
 func copyTestdata(t *testing.T) string {
 	t.Helper()
-	src := filepath.Join("..", "..", "testdata", "archive")
-	dst := filepath.Join(t.TempDir(), "archive")
+	tmp := t.TempDir()
+	copyTree(t, filepath.Join("..", "..", "testdata", neighbour), filepath.Join(tmp, neighbour))
+	dst := filepath.Join(tmp, "archive")
+	copyTree(t, filepath.Join("..", "..", "testdata", "archive"), dst)
+	return dst
+}
+
+func copyTree(t *testing.T, src, dst string) {
+	t.Helper()
 	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -44,7 +55,6 @@ func copyTestdata(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dst
 }
 
 func run(t *testing.T, args ...string) (int, string) {
@@ -125,6 +135,8 @@ var secrets = []string{
 	"RECHERCHE-INTERN", "Recherchetagebuch", "KONTEXT-PRIVATBLOCK", "KONTEXT-GEHEIMSEITE",
 	// folder names (contain names and years)
 	"morgenroth-hannelore", "broemmel-jasper",
+	// content of a file outside the archive that a visible record links (only the internal edition copies it)
+	"NACHBARDATEI-INHALT-7Q2",
 }
 
 type outFile struct {
@@ -238,7 +250,8 @@ func TestInternalBuildContainsEverything(t *testing.T) {
 		all = append(all, f.data...)
 	}
 	for _, s := range []string{"Hannelore", "Jasper", "Wiebke", "Mareike", "GEHEIMDIAGNOSE-XYZ", "FAMILIENKONFLIKT-ABC",
-		"GESPERRTER-QUELLENTEXT-TURNFOTO", "PRIVATQUELLE-INHALT", "RECHERCHE-INTERN", "KONTEXT-GEHEIMSEITE", "turnfoto", "jasper-portrait"} {
+		"GESPERRTER-QUELLENTEXT-TURNFOTO", "PRIVATQUELLE-INHALT", "RECHERCHE-INTERN", "KONTEXT-GEHEIMSEITE", "turnfoto", "jasper-portrait",
+		"NACHBARDATEI-INHALT-7Q2"} {
 		if !bytes.Contains(all, []byte(s)) {
 			t.Errorf("internal output lacks %q", s)
 		}

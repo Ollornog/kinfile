@@ -13,6 +13,7 @@ import (
 	"github.com/Ollornog/kinfile/internal/config"
 	"github.com/Ollornog/kinfile/internal/dates"
 	"github.com/Ollornog/kinfile/internal/i18n"
+	"github.com/Ollornog/kinfile/internal/linked"
 	"github.com/Ollornog/kinfile/internal/load"
 	"github.com/Ollornog/kinfile/internal/model"
 	"github.com/Ollornog/kinfile/internal/places"
@@ -112,6 +113,7 @@ func RunWith(r *load.Result, h *seal.Hasher) []Finding {
 		c.source(s)
 	}
 	c.textRefs(r)
+	c.outsideLinks(r)
 	c.forbiddenChars(r)
 	c.publicFirstNames()
 	c.namesMaps()
@@ -449,6 +451,40 @@ func (c *checker) textRefs(r *load.Result) {
 				if !known {
 					c.add(Error, "unknown_ref_text", kind, id, file, ref, i+1+offset)
 				}
+			}
+		}
+	}
+}
+
+// outsideLinks notes links to files outside the archive root that the internal edition cannot copy: folders,
+// missing targets and symbolic links or other special files. They stay as written; never an error, since the
+// neighbouring folders are often not present where the archive is checked.
+func (c *checker) outsideLinks(r *load.Result) {
+	files := make([]string, 0, len(r.Texts))
+	for f := range r.Texts {
+		files = append(files, f)
+	}
+	sort.Strings(files)
+	for _, file := range files {
+		kind, id := c.guessKind(file)
+		body := []byte(r.Texts[file])
+		if _, b, ok := load.SplitFrontMatter(body); ok {
+			body = b
+		}
+		seen := map[string]bool{}
+		for _, dest := range linked.Destinations(body) {
+			rel, _, ok := linked.Target(file, dest)
+			if !ok || !linked.Outside(rel) || seen[rel] {
+				continue
+			}
+			seen[rel] = true
+			switch state, _ := linked.Stat(c.a.Root, rel); state {
+			case linked.Folder:
+				c.add(Notice, "linked_folder", kind, id, file, dest)
+			case linked.Missing:
+				c.add(Notice, "linked_missing", kind, id, file, dest)
+			case linked.Special:
+				c.add(Notice, "linked_special", kind, id, file, dest)
 			}
 		}
 	}

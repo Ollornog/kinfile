@@ -2,7 +2,7 @@
 
 Erzeugt von `kinfile check`. Nicht von Hand ändern; die Dateien korrigieren und neu prüfen.
 
-**Zusammenfassung:** ❌ Fehler: 3 · ⚠️ Beleg fehlt: 8 · ℹ️ Hinweis: 10
+**Zusammenfassung:** ❌ Fehler: 3 · ⚠️ Beleg fehlt: 8 · ℹ️ Hinweis: 11
 
 ## ❌ Fehler (3)
 
@@ -38,9 +38,13 @@ Erzeugt von `kinfile check`. Nicht von Hand ändern; die Dateien korrigieren und
 - ⚠️ Taufe 20.09.1908 ohne Quelle
 - ⚠️ Pflichtereignis fehlt: Tod
 
-## ℹ️ Hinweis (10)
+## ℹ️ Hinweis (11)
 
 ### Personen
+
+#### [P0001 Brömmel, Friedrich Wilhelm](<personen/P0001_broemmel-friedrich-wilhelm_1880-1950/index.md>)
+
+- ℹ️ Verweis auf einen Ordner außerhalb des Archivs wird nicht in die interne Ausgabe kopiert: ../../../nachbarordner/briefe/
 
 #### [P0002 Quastenberg, Auguste](<personen/P0002_quastenberg-auguste_1885-x/index.md>)
 

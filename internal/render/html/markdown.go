@@ -5,12 +5,13 @@ import (
 	"fmt"
 	htmlstd "html"
 	"html/template"
-	"path"
 	"regexp"
 	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
+
+	"github.com/Ollornog/kinfile/internal/linked"
 )
 
 var md = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Strikethrough, extension.Linkify))
@@ -100,12 +101,17 @@ func (s *site) rewriteURLs(h, base string) string {
 			}
 			return m
 		}
-		if raw == "" || strings.HasPrefix(raw, "#") || strings.HasPrefix(raw, "/") {
+		target, frag, ok := linked.Target(base, raw)
+		if !ok {
 			return m
 		}
-		target, frag, _ := strings.Cut(raw, "#")
-		target = path.Clean(path.Join(path.Dir(base), unescapePath(target)))
-		u := s.urlForArchivePath(target)
+		u := ""
+		if linked.Outside(target) {
+			u = s.linkedURL(target)
+		}
+		if u == "" {
+			u = s.urlForArchivePath(target)
+		}
 		if u == "" {
 			return attr + `="#" data-withheld="1"`
 		}
@@ -115,13 +121,6 @@ func (s *site) rewriteURLs(h, base string) string {
 		return attr + `="` + template.HTMLEscapeString(u) + `"`
 	})
 	return h
-}
-
-func unescapePath(p string) string {
-	if r, err := urlPathUnescape(p); err == nil {
-		return r
-	}
-	return p
 }
 
 // urlForArchivePath returns the output URL for an archive-relative path: a generated page for

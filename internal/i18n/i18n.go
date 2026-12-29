@@ -83,6 +83,9 @@ var en = map[string]string{
 	"msg.no_sums":             "Originals are not sealed (no SHA256SUMS; run kinfile seal)",
 	"msg.unsealed":            "Original not sealed yet: %s",
 	"msg.other_no_label":      "Event of type other without label",
+	"msg.linked_folder":       "Link to a folder outside the archive is not copied into the internal edition: %s",
+	"msg.linked_missing":      "Linked file outside the archive not found, the link stays as written: %s",
+	"msg.linked_special":      "Linked file outside the archive is a symbolic link or no regular file and is not copied: %s",
 
 	// Event types.
 	"ev.birth": "Birth", "ev.baptism": "Baptism", "ev.confirmation": "Confirmation", "ev.death": "Death",
@@ -333,6 +336,9 @@ var de = map[string]string{
 	"msg.no_sums":             "Originale nicht versiegelt (keine SHA256SUMS; kinfile seal)",
 	"msg.unsealed":            "Original noch nicht versiegelt: %s",
 	"msg.other_no_label":      "Ereignis vom Typ other ohne label",
+	"msg.linked_folder":       "Verweis auf einen Ordner außerhalb des Archivs wird nicht in die interne Ausgabe kopiert: %s",
+	"msg.linked_missing":      "Verlinkte Datei außerhalb des Archivs nicht gefunden, der Verweis bleibt wie geschrieben: %s",
+	"msg.linked_special":      "Verlinkte Datei außerhalb des Archivs ist ein symbolischer Link oder keine reguläre Datei und wird nicht kopiert: %s",
 
 	"ev.birth": "Geburt", "ev.baptism": "Taufe", "ev.confirmation": "Konfirmation/Firmung", "ev.death": "Tod",
 	"ev.burial": "Bestattung", "ev.residence": "Wohnort", "ev.occupation": "Beruf", "ev.education": "Ausbildung",
