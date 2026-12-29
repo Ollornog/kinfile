@@ -1,8 +1,9 @@
 // Package html renders an archive as a static, offline-capable website.
 //
 // The site works from file:// (double click): no fetch calls, all data embedded, no third-party
-// resources. Internal builds link archive files relatively and copy linked files from outside the archive into
-// linked/; public builds copy the allowed files and never anything from outside the archive.
+// resources. Internal builds link sources and photos relatively into the archive and copy the other linked files
+// (from outside the archive, and inside it outside the sources folder, see linked.Copied) into linked/; public
+// builds copy the allowed files and never a linked file.
 package html
 
 import (
@@ -48,7 +49,7 @@ type site struct {
 	opt    Options
 	tmpl   *template.Template
 	copies map[string]string // archive-relative file -> output-relative path (public)
-	// linked maps linked files outside the archive (archive-relative, "../…") to their copy (internal only).
+	// linked maps linked files (archive-relative, see linked.Copied) to their copy (internal only).
 	linked  map[string]string
 	stats   linked.Stats
 	written []string
@@ -89,7 +90,7 @@ func PrepareDir(dir string, keep ...string) error {
 type Result struct {
 	// Files are the output-relative paths of all files of the edition.
 	Files []string
-	// Linked counts the copies of linked files outside the archive (internal edition).
+	// Linked counts the copies of linked files (internal edition).
 	Linked linked.Stats
 }
 
@@ -242,9 +243,9 @@ func (s *site) copyFiles() error {
 	return nil
 }
 
-// linkedURL returns the URL of the copy of a linked regular file outside the archive, or "" if the link is not
-// copied: in the public edition (never anything from outside the archive), for folders, missing targets and
-// symbolic links (they stay as written; kinfile check notes them).
+// linkedURL returns the URL of the copy of a linked regular file (a target linked.Copied names), or "" if the link
+// is not copied: in the public edition (it never copies a linked file), for folders, missing targets and symbolic
+// links (they keep their link; kinfile check notes them).
 func (s *site) linkedURL(rel string) string {
 	if s.a.Public {
 		return ""

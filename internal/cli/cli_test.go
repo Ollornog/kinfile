@@ -139,6 +139,9 @@ var secrets = []string{
 	"NACHBARDATEI-INHALT-7Q2",
 	// folder and file name of that link: withheld in HTML and GEDCOM, so they appear nowhere
 	"nachbarordner", "brief-vom-onkel",
+	// file name and content of a file in the research folder that a public context page links (only the internal
+	// edition copies it; the research folder is internal only)
+	"abschrift-taufbuch", "RECHERCHE-ABSCHRIFT-4M9",
 }
 
 type outFile struct {
@@ -253,7 +256,7 @@ func TestInternalBuildContainsEverything(t *testing.T) {
 	}
 	for _, s := range []string{"Hannelore", "Jasper", "Wiebke", "Mareike", "GEHEIMDIAGNOSE-XYZ", "FAMILIENKONFLIKT-ABC",
 		"GESPERRTER-QUELLENTEXT-TURNFOTO", "PRIVATQUELLE-INHALT", "RECHERCHE-INTERN", "KONTEXT-GEHEIMSEITE", "turnfoto", "jasper-portrait",
-		"NACHBARDATEI-INHALT-7Q2"} {
+		"NACHBARDATEI-INHALT-7Q2", "abschrift-taufbuch", "RECHERCHE-ABSCHRIFT-4M9"} {
 		if !bytes.Contains(all, []byte(s)) {
 			t.Errorf("internal output lacks %q", s)
 		}

@@ -1,9 +1,11 @@
-// Package linked handles Markdown links from archive texts to files outside the archive root.
+// Package linked handles Markdown links from archive texts to files the edition does not render itself.
 //
 // Records may link an original that lives in a folder next to the archive instead of keeping a copy in it, for
-// example `[letter](../../../letters/1923.pdf)`. The internal edition copies such files into its own folder (Dir),
-// so it is complete on its own: offline by double click and on a web server without the neighbouring folders. The
-// public edition never copies them; its renderer withholds the link like any file it does not publish.
+// example `[letter](../../../letters/1923.pdf)`, and pages may link a file inside the archive that is no page, such as
+// a transcript in the research folder. The internal edition copies such files into its own folder (Dir), so it is
+// complete on its own: offline by double click and on a web server without the neighbouring folders or the archive
+// (see Copied for which targets). The public edition never copies them; its renderer withholds the link like any
+// file it does not publish.
 package linked
 
 import (
@@ -22,13 +24,13 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-// Dir is the folder of the internal edition that holds the copies of linked files outside the archive.
+// Dir is the folder of the internal edition that holds the copies of linked files (see Copied).
 const Dir = "linked"
 
-// State tells what a link outside the archive points at.
+// State tells what a link target points at.
 type State int
 
-// States of a target outside the archive.
+// States of a link target.
 const (
 	// File is a regular file: it is copied.
 	File State = iota
@@ -58,6 +60,27 @@ func Target(base, dest string) (rel, frag string, ok bool) {
 
 // Outside reports whether an archive-relative, cleaned path leaves the archive root.
 func Outside(rel string) bool { return rel == ".." || strings.HasPrefix(rel, "../") }
+
+// Copied reports whether the internal edition copies the target of a link into Dir if it is a regular file (see
+// Stat). rel is archive-relative and cleaned (see Target); stay are archive-relative folders whose files are never
+// copied (the sources folder, whose originals are large and are provided next to the edition, and the output
+// folder). Copied are every target outside the archive root and every target inside it that is no Markdown file
+// (those are pages or withheld) and not below a folder in stay. Links to the other files keep pointing into the
+// archive.
+func Copied(rel string, stay ...string) bool {
+	if Outside(rel) {
+		return true
+	}
+	if rel == "." || strings.HasSuffix(rel, ".md") {
+		return false
+	}
+	for _, d := range stay {
+		if d = path.Clean(d); rel == d || strings.HasPrefix(rel, d+"/") {
+			return false
+		}
+	}
+	return true
+}
 
 // Stat tells what the archive-relative path rel points at. It does not follow a symbolic link at the end of the path:
 // a linked symlink is Special and never copied, so a file can only be published by linking it under its real path.

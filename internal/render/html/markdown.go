@@ -132,7 +132,7 @@ func (s *site) linkURL(base, raw string) (u string, ok bool) {
 	if !ok {
 		return "", false
 	}
-	if linked.Outside(target) {
+	if linked.Copied(target, s.a.Config.Dirs.Sources, s.a.Config.Dirs.Output) {
 		u = s.linkedURL(target)
 	}
 	if u == "" {

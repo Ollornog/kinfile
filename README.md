@@ -34,7 +34,7 @@ Dependencies: `gopkg.in/yaml.v3`, `github.com/yuin/goldmark`, the Go standard li
 | Command | What it does |
 |---|---|
 | `kinfile check [dir] [--full]` | Load and check everything, write the report (`report_file`, default `FINDINGS.md`) into the archive root. Exit code 1 if there are errors. `--full` reads every sealed original instead of trusting the checksum cache. |
-| `kinfile build [dir] [--public]` | Render HTML to `<output>/<output_internal>/` or `<output>/<output_public>/` (+ `.zip`). The internal edition copies linked files from outside the archive into `linked/` (see Files outside the archive). |
+| `kinfile build [dir] [--public]` | Render HTML to `<output>/<output_internal>/` or `<output>/<output_public>/` (+ `.zip`). The internal edition copies linked files from outside the archive and from folders it does not render (such as research) into `linked/` (see Linked files). |
 | `kinfile gedcom [dir] [--public]` | Write `<output>/kinfile.ged` or `<output>/kinfile-public.ged`. |
 | `kinfile seal [dir] [--force] [--dry-run] [--full]` | Write `original/SHA256SUMS` per source. New files are added; changed or missing files are reported and only re-sealed with `--force`. `--full` reads every original instead of trusting the checksum cache. |
 | `kinfile fix-names [dir] [--dry-run]` | Rename folders and files to `<ID>_<slug>`. |
@@ -204,7 +204,7 @@ drawn nor listed.
 |---|---|
 | ❌ Error | unreadable front matter, missing or duplicate ID, unknown references (front matter and text), missing index file, changed or missing sealed originals, unknown event type, invalid date or value |
 | ⚠️ Evidence missing | required event missing (birth; death if `living: false`; marriage for `type: marriage`), any event or parent link without source, required event without date or place |
-| ℹ️ Notice | place in an event without coordinates in `places:` (only if the archive keeps a gazetteer), conflicting required events without `preferred`, outdated folder name, source without file and URL, person without any relation, source lists a person whose events do not cite it, forbidden characters, unsealed originals, public text names a hidden person by a first name a visible person shares, link to a folder, a missing file or a symbolic link outside the archive (not copied, see Files outside the archive) |
+| ℹ️ Notice | place in an event without coordinates in `places:` (only if the archive keeps a gazetteer), conflicting required events without `preferred`, outdated folder name, source without file and URL, person without any relation, source lists a person whose events do not cite it, forbidden characters, unsealed originals, public text names a hidden person by a first name a visible person shares, link to a folder, a missing file or a symbolic link that the internal edition would copy (not copied, see Linked files) |
 
 The report is grouped by level, then by person, family and source, with links to the files. It contains no
 timestamp, so it can live under version control.
@@ -222,7 +222,7 @@ of the key, since network and FUSE mounts may hand out new numbers after a remou
 many originals they read and how many they took from the cache. Deleting the cache is safe: the next run reads
 everything once.
 
-## Files outside the archive
+## Linked files
 
 A record or page may link an original that lives in a folder next to the archive instead of keeping a copy in it,
 for example `[Letter 1923](../../../letters/1923-letter.pdf)` (relative to the Markdown file, like every link). The
@@ -231,21 +231,31 @@ the folder is complete on its own: it opens offline by double click and can be p
 neighbouring folders. `<hash>` is the first 12 hex digits of the SHA-256 of the link target relative to the archive
 root, so two files of the same name do not collide and the original name stays readable.
 
-- Only relative links to **regular files** outside the archive root are copied. Links into the archive, URLs
-  (`https:`, `mailto:` …) and absolute paths are left as they are.
+The same holds for a file **inside** the archive that the edition does not show itself, typically a transcript, a
+letter or a PDF in the research folder (`dirs.research`): only the Markdown pages there are rendered, so a link from
+a page to `transcript.txt` next to it would lead nowhere once only the output is uploaded. The internal edition copies
+such a file into `linked/` too.
+
+- Copied are relative links to **regular files** outside the archive root, and inside it to every file that is no
+  Markdown file (those are pages) and does not lie in the **sources** folder (`dirs.sources`) or the output folder.
+- **Originals of sources are never copied**: they are large and are provided next to the edition. A link to a file in
+  the sources folder keeps pointing into the archive (relative to the output folder, as the source pages and person
+  photos do). URLs (`https:`, `mailto:` …) and absolute paths are left as they are.
 - A link to a **folder**, a **missing** file or a **symbolic link** (or another special file) is not copied and stays
   as written; `kinfile check` lists each of them as a notice, never as an error. Only the last part of the path is
   checked for a symbolic link: folders on the way, including the archive root and the neighbouring folder, may be
-  symbolic links. Link the real file to publish it.
+  symbolic links. Link the real file to publish it. A folder is never copied and no listing is built, also not for
+  a folder inside the archive such as the research folder.
 - A copy is written again only if the original's size or modification time changed or the copy is gone; copies no
   link needs any more are deleted. kinfile touches nothing in the output but `linked/`, and nothing outside the
   output. An original written less than two seconds before the build is copied again next time (coarse
   timestamps). The build prints how many files it copied, kept and removed.
 - The neighbouring folders must exist where you build: copy or mount them next to the archive at the same relative
   place, or the links stay as written and point nowhere.
-- The **public edition never copies** files from outside the archive: their links are withheld like any file it does
-  not publish (the leak test checks a linked file's content and the neighbouring folder and file name). The public
-  GEDCOM withholds them the same way (see Public edition).
+- The **public edition never copies** linked files: links outside the archive and into the research folder are
+  withheld like any file it does not publish (the leak test checks the content and the folder and file names of a
+  linked file next to the archive and of one in the research folder, in HTML, GEDCOM and zip). The public GEDCOM
+  withholds them the same way (see Public edition).
 
 ## Public edition
 
@@ -282,7 +292,8 @@ follow the same rules:
 
 A test builds the bundled fictional archive (`testdata/archive`) and searches every output file, including the
 zip contents and the public GEDCOM, for names, birth dates and texts of the living and private test persons and for
-the folder and file name of a linked file next to the archive.
+the folder and file name of a linked file next to the archive, and for the name and content of a linked file in the
+research folder.
 
 ## Limitations
 

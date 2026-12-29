@@ -18,6 +18,12 @@ const (
 	linkedMarker = "NACHBARDATEI-INHALT-7Q2"                         // only in that file
 	p0001        = "personen/P0001_broemmel-friedrich-wilhelm_1880-1950/index.md"
 	orte         = "kontext/orte.md" // a public context page that links the same file
+	// The context page also links a transcript in the research folder (copied), the research folder itself (not
+	// copied) and an original of a source (never copied); the research page links the transcript too.
+	researchRel    = "recherche/abschrift-taufbuch.txt"
+	researchMarker = "RECHERCHE-ABSCHRIFT-4M9" // only in that file
+	researchPage   = "recherche/tagebuch.md"
+	sourceRel      = "quellen/Q0001_1906_geburtsregister-kleinweiler-17/original/scan-seite-1.png"
 )
 
 func internalDir(dir string) string { return filepath.Join(dir, "ausgabe", "intern") }
@@ -86,8 +92,53 @@ func TestInternalBuildCopiesLinkedFile(t *testing.T) {
 	if !strings.Contains(page, `href="../../../nachbarordner/briefe"`) {
 		t.Error("folder link outside the archive should stay as written")
 	}
-	if !strings.Contains(out, "linked files outside the archive: 1 copied, 0 unchanged, 0 removed") {
+	if !strings.Contains(out, "linked files: 2 copied, 0 unchanged, 0 removed") { // the neighbour file and the transcript
 		t.Errorf("build output: %s", out)
+	}
+	assertSelfContained(t, internalDir(dir), false)
+}
+
+// A link inside the archive to a file the edition does not render or copy itself (a transcript in the research
+// folder) is copied like a file outside the archive. A link to an original of a source keeps pointing into the
+// archive (the originals are provided next to the edition), and a link to the research folder is not copied.
+func TestInternalBuildCopiesLinkedFileInsideTheArchive(t *testing.T) {
+	dir := copyTestdata(t)
+	ageFiles(t, filepath.Dir(dir))
+	buildInternal(t, dir)
+	copyRel := linked.CopyPath(researchRel)
+	if !strings.HasPrefix(copyRel, "linked/") || !strings.HasSuffix(copyRel, "/abschrift-taufbuch.txt") {
+		t.Fatalf("copy path %q: want linked/<hash>/<original name>", copyRel)
+	}
+	orig := readFile(t, filepath.Join(dir, filepath.FromSlash(researchRel)))
+	if !strings.Contains(orig, researchMarker) {
+		t.Fatalf("%s lacks its marker", researchRel)
+	}
+	if got := readFile(t, filepath.Join(internalDir(dir), filepath.FromSlash(copyRel))); got != orig {
+		t.Fatalf("copy differs from the original: %q", got)
+	}
+	for _, name := range []string{"page-kontext-orte.html", "page-recherche-tagebuch.html", "P0001.html"} {
+		page := readFile(t, filepath.Join(internalDir(dir), name))
+		if !strings.Contains(page, `href="`+copyRel+`"`) {
+			t.Errorf("%s does not link the copy %s", name, copyRel)
+		}
+		if strings.Contains(page, `recherche/abschrift-taufbuch.txt"`) || strings.Contains(page, `href="abschrift-taufbuch.txt"`) {
+			t.Errorf("%s still links the transcript in the archive", name)
+		}
+	}
+	page := readFile(t, filepath.Join(internalDir(dir), "page-kontext-orte.html"))
+	// The source original: linked relatively into the archive as before, no copy.
+	if !strings.Contains(page, `href="../../`+sourceRel+`"`) {
+		t.Errorf("source link should point into the archive: want href=\"../../%s\"", sourceRel)
+	}
+	if _, err := os.Stat(filepath.Join(internalDir(dir), filepath.FromSlash(linked.CopyPath(sourceRel)))); err == nil {
+		t.Error("an original of a source was copied")
+	}
+	// The research folder: no copy, no listing, the link points at the folder in the archive.
+	if !strings.Contains(page, `href="../../recherche"`) {
+		t.Error("folder link into the archive should point at the folder")
+	}
+	if _, err := os.Stat(filepath.Join(internalDir(dir), filepath.FromSlash(linked.CopyPath("recherche")))); err == nil {
+		t.Error("the research folder was copied")
 	}
 	assertSelfContained(t, internalDir(dir), false)
 }
@@ -105,7 +156,7 @@ func TestInternalBuildCopiesOnlyChangedLinkedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buildInternal(t, dir)
-	if !strings.Contains(out, "1 unchanged") || readFile(t, copyFile) != tampered {
+	if !strings.Contains(out, "0 copied, 2 unchanged") || readFile(t, copyFile) != tampered {
 		t.Errorf("unchanged original was copied again\n%s", out)
 	}
 	src := filepath.Join(filepath.Dir(dir), filepath.FromSlash(strings.TrimPrefix(linkedRel, "../")))
@@ -114,7 +165,7 @@ func TestInternalBuildCopiesOnlyChangedLinkedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	out = buildInternal(t, dir)
-	if !strings.Contains(out, "1 copied") || readFile(t, copyFile) != orig {
+	if !strings.Contains(out, "1 copied, 1 unchanged") || readFile(t, copyFile) != orig {
 		t.Errorf("changed original was not copied again\n%s", out)
 	}
 }
@@ -139,12 +190,13 @@ func TestInternalBuildRemovesStaleLinkedCopies(t *testing.T) {
 	if _, err := os.Stat(copyFile); err != nil {
 		t.Errorf("linked copy removed: %v", err)
 	}
-	// Without the links (a record and a context page link the file), the copy and the folder go.
-	for _, rel := range []string{p0001, orte} {
+	// Without the links (a record and a context page link the neighbour file, the context and the research page the
+	// transcript), the copies and the folder go.
+	for _, rel := range []string{p0001, orte, researchPage} {
 		file := filepath.Join(dir, filepath.FromSlash(rel))
 		var keep []string
 		for _, line := range strings.Split(readFile(t, file), "\n") {
-			if !strings.Contains(line, "brief-vom-onkel.txt") {
+			if !strings.Contains(line, "brief-vom-onkel.txt") && !strings.Contains(line, "abschrift-taufbuch.txt") {
 				keep = append(keep, line)
 			}
 		}
@@ -156,7 +208,7 @@ func TestInternalBuildRemovesStaleLinkedCopies(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(internalDir(dir), "linked")); err == nil {
 		t.Errorf("linked/ kept without any link\n%s", out)
 	}
-	if !strings.Contains(out, "1 removed") {
+	if !strings.Contains(out, "2 removed") {
 		t.Errorf("build output: %s", out)
 	}
 }
@@ -177,9 +229,9 @@ func TestLinksOutsideTheArchiveThatAreNotCopied(t *testing.T) {
 	}
 	report := readFile(t, filepath.Join(dir, "MELDUNGEN.md"))
 	for _, want := range []string{
-		"- ℹ️ Verweis auf einen Ordner außerhalb des Archivs wird nicht in die interne Ausgabe kopiert: ../../../nachbarordner/briefe/",
-		"- ℹ️ Verlinkte Datei außerhalb des Archivs nicht gefunden, der Verweis bleibt wie geschrieben: ../../../nachbarordner/fehlt.txt",
-		"- ℹ️ Verlinkte Datei außerhalb des Archivs ist ein symbolischer Link oder keine reguläre Datei und wird nicht kopiert: ../../../nachbarordner/verweis.txt",
+		"- ℹ️ Verweis auf einen Ordner wird nicht in die interne Ausgabe kopiert: ../../../nachbarordner/briefe/",
+		"- ℹ️ Verlinkte Datei nicht gefunden, der Verweis bleibt wie geschrieben: ../../../nachbarordner/fehlt.txt",
+		"- ℹ️ Verlinkte Datei ist ein symbolischer Link oder keine reguläre Datei und wird nicht kopiert: ../../../nachbarordner/verweis.txt",
 	} {
 		if !strings.Contains(report, want+"\n") {
 			t.Errorf("report lacks %q", want)
@@ -218,11 +270,14 @@ func TestPublicBuildCopiesNoLinkedFile(t *testing.T) {
 		if !strings.Contains(f.name, "oeffentlich") {
 			continue
 		}
-		if bytes.Contains(f.data, []byte(linkedMarker)) || strings.Contains(f.name, "brief-vom-onkel") {
+		if bytes.Contains(f.data, []byte(linkedMarker)) || strings.Contains(f.name, "brief-vom-onkel") ||
+			bytes.Contains(f.data, []byte(researchMarker)) || strings.Contains(f.name, "abschrift-taufbuch") {
 			t.Errorf("public output %s carries the linked file", f.name)
 		}
 	}
-	for name, text := range map[string]string{"P0001.html": "Brief vom Onkel", "page-kontext-orte.html": "Brief über den Ort"} {
+	for _, c := range [][2]string{{"P0001.html", "Brief vom Onkel"}, {"page-kontext-orte.html", "Brief über den Ort"},
+		{"page-kontext-orte.html", "Abschrift aus dem Taufbuch"}} {
+		name, text := c[0], c[1]
 		page := readFile(t, filepath.Join(pub, name))
 		if !strings.Contains(page, `<a href="#" data-withheld="1">`+text+`</a>`) {
 			t.Errorf("public %s should keep the link text %q and withhold the target", name, text)
@@ -248,10 +303,10 @@ func TestPublicGedcomWithholdsLinks(t *testing.T) {
 	if code, out := run(t, "gedcom", "--public", dir); code != 0 {
 		t.Fatal(out)
 	}
-	names := []string{"geheimordner", "event-note-name", "source-url-name", "plain-path-name", "image-name", "file-url-name", "absolute-name", "brief-vom-onkel", "nachbarordner"}
+	names := []string{"geheimordner", "event-note-name", "source-url-name", "plain-path-name", "image-name", "file-url-name", "absolute-name", "brief-vom-onkel", "nachbarordner", "abschrift-taufbuch", "recherche/"}
 	for _, ged := range []string{filepath.Join(dir, "ausgabe", "oeffentlich", "kinfile-public.ged"), filepath.Join(dir, "ausgabe", "kinfile-public.ged")} {
 		g := readFile(t, ged)
-		for _, want := range []string{"Ein Brief vom Onkel [nicht öffentlich] liegt neben dem Archiv,", "weitere Briefe im Ordner [nicht öffentlich].",
+		for _, want := range []string{"Ein Brief vom Onkel [nicht öffentlich] liegt neben dem Archiv,", "weitere Briefe im Ordner [nicht öffentlich].", "Die Abschrift seiner Taufe [nicht öffentlich] liegt in der Recherche.",
 			"Plain path [nicht öffentlich], an image [nicht öffentlich],", "a local file [nicht öffentlich], an absolute path [nicht öffentlich]",
 			"[project page](https://example.org/project)"} {
 			if !strings.Contains(g, want) {
@@ -283,7 +338,8 @@ func TestPublicGedcomWithholdsLinks(t *testing.T) {
 		t.Fatal(out)
 	}
 	g := readFile(t, filepath.Join(dir, "ausgabe", "kinfile.ged"))
-	if !strings.Contains(g, "[Brief vom Onkel](../../../nachbarordner/briefe/brief-vom-onkel.txt)") || !strings.Contains(g, "../../../geheimordner/plain-path-name.pdf") {
+	if !strings.Contains(g, "[Abschrift seiner Taufe](../../recherche/abschrift-taufbuch.txt)") ||
+		!strings.Contains(g, "[Brief vom Onkel](../../../nachbarordner/briefe/brief-vom-onkel.txt)") || !strings.Contains(g, "../../../geheimordner/plain-path-name.pdf") {
 		t.Error("internal GEDCOM should keep the links as written")
 	}
 }
