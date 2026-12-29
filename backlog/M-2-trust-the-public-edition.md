@@ -2,7 +2,7 @@
 id: M-2
 type: Milestone
 title: "Trust the public edition more"
-status: offen
+status: erledigt
 created: 2026-12-16
 ---
 
