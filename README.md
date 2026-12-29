@@ -244,8 +244,8 @@ root, so two files of the same name do not collide and the original name stays r
 - The neighbouring folders must exist where you build: copy or mount them next to the archive at the same relative
   place, or the links stay as written and point nowhere.
 - The **public edition never copies** files from outside the archive: their links are withheld like any file it does
-  not publish (the leak test checks a linked file's content). The public GEDCOM keeps the record text with the link
-  as written.
+  not publish (the leak test checks a linked file's content and the neighbouring folder and file name). The public
+  GEDCOM withholds them the same way (see Public edition).
 
 ## Public edition
 
@@ -271,10 +271,18 @@ follow the same rules:
   hidden), a name next to another name of the visible namesake (`Klaus Brunthaler`) means that person, and a
   record's `names` map (`names: {Klaus: P0049, Helga: P0071}`) says whom its bare mentions mean. `kinfile
   check` lists every record with a mention none of this resolves;
-- files are copied under neutral names (`files/<ID>/…`), so folder names never appear.
+- files are copied under neutral names (`files/<ID>/…`), so folder names never appear;
+- links whose target the edition does not publish are withheld: a target outside the archive, a Markdown file
+  without a public page, a file it does not copy, an absolute path or a `file:` URL. One decision serves HTML and
+  GEDCOM. The HTML keeps the link text and leads nowhere; the GEDCOM, which carries the texts as Markdown, keeps the
+  text and writes `[not public]` (`[nicht öffentlich]`) instead of the path, for inline links and images, reference
+  definitions, `href`/`src` of raw HTML, source URLs and paths written as plain text starting with `./` or `../`
+  (also in event notes and citations; the HTML withholds those too). Published targets point at their copy in the
+  public edition. A path written as plain text without `./` or `../` cannot be told from prose and stays.
 
 A test builds the bundled fictional archive (`testdata/archive`) and searches every output file, including the
-zip contents, for names, birth dates and texts of the living and private test persons.
+zip contents and the public GEDCOM, for names, birth dates and texts of the living and private test persons and for
+the folder and file name of a linked file next to the archive.
 
 ## Limitations
 

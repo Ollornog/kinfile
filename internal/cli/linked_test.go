@@ -40,6 +40,18 @@ func buildInternal(t *testing.T, dir string) string {
 	return out
 }
 
+func replaceText(t *testing.T, dir, rel, old, new string) {
+	t.Helper()
+	file := filepath.Join(dir, filepath.FromSlash(rel))
+	b := readFile(t, file)
+	if !strings.Contains(b, old) {
+		t.Fatalf("%s lacks %q", rel, old)
+	}
+	if err := os.WriteFile(file, []byte(strings.Replace(b, old, new, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func appendText(t *testing.T, dir, rel, text string) {
 	t.Helper()
 	file := filepath.Join(dir, filepath.FromSlash(rel))
@@ -215,5 +227,63 @@ func TestPublicBuildCopiesNoLinkedFile(t *testing.T) {
 		if !strings.Contains(page, `<a href="#" data-withheld="1">`+text+`</a>`) {
 			t.Errorf("public %s should keep the link text %q and withhold the target", name, text)
 		}
+	}
+}
+
+// The public GEDCOM withholds the same links as the public HTML (one decision, html.PublicLinks): the link text
+// stays, the path goes and "[nicht öffentlich]" marks the place. Paths written as text, absolute paths and file:
+// URLs are withheld too; external URLs stay. The internal GEDCOM keeps every text as written.
+func TestPublicGedcomWithholdsLinks(t *testing.T) {
+	dir := copyTestdata(t)
+	appendText(t, dir, p0001, "\nPlain path ../../../geheimordner/plain-path-name.pdf, an ![image](../../../geheimordner/image-name.jpg),\n"+
+		"a [local file](file:///somewhere/file-url-name.pdf), an [absolute path](/somewhere/absolute-name.pdf)\n"+
+		"and the [project page](https://example.org/project).\n")
+	// Plain-text fields: an event note and a source URL.
+	replaceText(t, dir, p0001, "    value: Schmied\n", "    value: Schmied\n    note: see ../../../geheimordner/event-note-name.pdf\n")
+	replaceText(t, dir, "quellen/Q0001_1906_geburtsregister-kleinweiler-17/index.md", "rights:\n",
+		"urls: [\"../../../geheimordner/source-url-name.pdf\", \"https://example.org/register\"]\nrights:\n")
+	if code, out := run(t, "build", dir, "--public"); code != 0 {
+		t.Fatal(out)
+	}
+	if code, out := run(t, "gedcom", "--public", dir); code != 0 {
+		t.Fatal(out)
+	}
+	names := []string{"geheimordner", "event-note-name", "source-url-name", "plain-path-name", "image-name", "file-url-name", "absolute-name", "brief-vom-onkel", "nachbarordner"}
+	for _, ged := range []string{filepath.Join(dir, "ausgabe", "oeffentlich", "kinfile-public.ged"), filepath.Join(dir, "ausgabe", "kinfile-public.ged")} {
+		g := readFile(t, ged)
+		for _, want := range []string{"Ein Brief vom Onkel [nicht öffentlich] liegt neben dem Archiv,", "weitere Briefe im Ordner [nicht öffentlich].",
+			"Plain path [nicht öffentlich], an image [nicht öffentlich],", "a local file [nicht öffentlich], an absolute path [nicht öffentlich]",
+			"[project page](https://example.org/project)"} {
+			if !strings.Contains(g, want) {
+				t.Errorf("%s lacks %q", ged, want)
+			}
+		}
+		for _, n := range names {
+			if strings.Contains(g, n) {
+				t.Errorf("%s contains %q", ged, n)
+			}
+		}
+	}
+	page := readFile(t, filepath.Join(dir, "ausgabe", "oeffentlich", "P0001.html"))
+	for _, n := range names {
+		if strings.Contains(page, n) {
+			t.Errorf("public P0001.html contains %q", n)
+		}
+	}
+	if !strings.Contains(page, "Plain path [nicht öffentlich],") || !strings.Contains(page, `href="https://example.org/project"`) ||
+		!strings.Contains(page, "see [nicht öffentlich]") {
+		t.Error("public P0001.html should withhold the plain paths and keep the external link")
+	}
+	q1 := readFile(t, filepath.Join(dir, "ausgabe", "oeffentlich", "Q0001.html"))
+	if strings.Contains(q1, "geheimordner") || !strings.Contains(q1, `href="https://example.org/register"`) {
+		t.Error("public Q0001.html should leave out the withheld URL and keep the external one")
+	}
+	// The internal GEDCOM is unchanged: every text as written.
+	if code, out := run(t, "gedcom", dir); code != 0 {
+		t.Fatal(out)
+	}
+	g := readFile(t, filepath.Join(dir, "ausgabe", "kinfile.ged"))
+	if !strings.Contains(g, "[Brief vom Onkel](../../../nachbarordner/briefe/brief-vom-onkel.txt)") || !strings.Contains(g, "../../../geheimordner/plain-path-name.pdf") {
+		t.Error("internal GEDCOM should keep the links as written")
 	}
 }

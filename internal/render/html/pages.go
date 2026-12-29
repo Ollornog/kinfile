@@ -258,7 +258,7 @@ func (s *site) personPage(p *model.Person) error {
 		ev := pr.AsEvent()
 		evidence := s.status(ev) + " " + s.cites(ev)
 		if pr.Note != "" {
-			evidence += template.HTML(` <span class="muted small">` + template.HTMLEscapeString(pr.Note) + `</span>`)
+			evidence += template.HTML(` <span class="muted small">` + template.HTMLEscapeString(s.plain(pr.Note)) + `</span>`)
 		}
 		v.Parents = append(v.Parents, relRow{Link: s.personLink(pr.ID), Note: s.ptype(pr.Type), Evidence: evidence})
 	}

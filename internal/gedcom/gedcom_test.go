@@ -119,3 +119,47 @@ func TestRedactedPersonHasNoName(t *testing.T) {
 		t.Errorf("placeholder not written:\n%s", b.String())
 	}
 }
+
+// With Options.Link (the public edition's decision), every free text goes through it; without, nothing changes.
+func TestWriteLinks(t *testing.T) {
+	a := testArchive()
+	a.People[0].Body = "A [letter](../../../folder/letter-name.pdf) and [P0002]."
+	a.People[0].Events[0].Note = "see ../../../folder/note-name.pdf"
+	a.Sources[0].Citation = "[scan](scan-name.jpg)"
+	a.Sources[0].URLs = append(a.Sources[0].URLs, "../folder/url-name.pdf")
+	a.Sources[0].Body = "![photo](keep.jpg)"
+	link := func(base, dest string) (string, bool) {
+		if strings.HasPrefix(dest, "https:") {
+			return "", false
+		}
+		if dest == "keep.jpg" {
+			return "files/Q0001/keep.jpg", true
+		}
+		return "", true
+	}
+	var b strings.Builder
+	if err := Write(&b, a, Options{Link: link}); err != nil {
+		t.Fatal(err)
+	}
+	out := strings.ReplaceAll(b.String(), "\r\n", "\n")
+	for _, want := range []string{"1 NOTE A letter [not public] and [P0002].", "see [not public]", "1 NOTE scan [not public]",
+		"2 CONT https://example.org/kb\n", "2 CONT [not public]\n", "1 TEXT ![photo](files/Q0001/keep.jpg)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	for _, n := range []string{"letter-name", "note-name", "scan-name", "url-name"} {
+		if strings.Contains(out, n) {
+			t.Errorf("output contains %q", n)
+		}
+	}
+	b.Reset()
+	if err := Write(&b, a, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"(../../../folder/letter-name.pdf)", "note-name", "(scan-name.jpg)", "url-name", "(keep.jpg)"} {
+		if !strings.Contains(b.String(), n) {
+			t.Errorf("without Link the text should stay as written: %q missing", n)
+		}
+	}
+}

@@ -137,6 +137,8 @@ var secrets = []string{
 	"morgenroth-hannelore", "broemmel-jasper",
 	// content of a file outside the archive that a visible record links (only the internal edition copies it)
 	"NACHBARDATEI-INHALT-7Q2",
+	// folder and file name of that link: withheld in HTML and GEDCOM, so they appear nowhere
+	"nachbarordner", "brief-vom-onkel",
 }
 
 type outFile struct {

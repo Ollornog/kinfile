@@ -253,8 +253,8 @@ zur Archivwurzel; zwei gleichnamige Dateien stoßen so nicht zusammen, und der O
 - Die Nachbarordner müssen dort vorhanden sein, wo gebaut wird: neben das Archiv an dieselbe relative Stelle kopieren
   oder einhängen, sonst bleiben die Verweise wie geschrieben und führen ins Leere.
 - Die **öffentliche Ausgabe kopiert nie** Dateien von außerhalb des Archivs: Ihre Verweise werden zurückgehalten wie
-  jede Datei, die sie nicht veröffentlicht (der Leck-Test prüft den Inhalt einer verlinkten Datei). Das öffentliche
-  GEDCOM behält den Aktentext mit dem Verweis, wie er geschrieben ist.
+  jede Datei, die sie nicht veröffentlicht (der Leck-Test prüft den Inhalt einer verlinkten Datei sowie Ordner- und
+  Dateinamen im Nachbarordner). Das öffentliche GEDCOM hält sie genauso zurück (siehe Öffentliche Ausgabe).
 
 ## Öffentliche Ausgabe
 
@@ -280,10 +280,19 @@ GEDCOM und zip folgen denselben Regeln:
   verschwindet, wenn die Person geschwärzt ist), ein Name neben einem weiteren Namen der sichtbaren Person
   (`Klaus Brunthaler`) meint sie, und das Feld `names` eines Datensatzes (`names: {Klaus: P0049, Helga: P0071}`)
   sagt, wen bloße Erwähnungen dort meinen. `kinfile check` meldet jeden Datensatz mit einer ungeklärten Erwähnung;
-- Dateien werden unter neutralen Namen (`files/<ID>/…`) kopiert, Ordnernamen erscheinen nie.
+- Dateien werden unter neutralen Namen (`files/<ID>/…`) kopiert, Ordnernamen erscheinen nie;
+- Verweise, deren Ziel die Ausgabe nicht veröffentlicht, werden zurückgehalten: ein Ziel außerhalb des Archivs, eine
+  Markdown-Datei ohne öffentliche Seite, eine Datei, die sie nicht kopiert, ein absoluter Pfad oder eine
+  `file:`-URL. Eine einzige Entscheidung gilt für HTML und GEDCOM. Das HTML behält den Linktext und führt ins Leere;
+  das GEDCOM, das die Texte als Markdown trägt, behält den Text und schreibt `[nicht öffentlich]` statt des Pfads,
+  für Inline-Links und Bilder, Referenzdefinitionen, `href`/`src` in rohem HTML, Quellen-URLs und als Text
+  geschriebene Pfade, die mit `./` oder `../` beginnen (auch in Ereignisnotizen und Zitaten; das HTML hält diese
+  ebenfalls zurück). Veröffentlichte Ziele zeigen auf ihre Kopie in der öffentlichen Ausgabe. Ein als Text
+  geschriebener Pfad ohne `./` oder `../` lässt sich nicht von Fließtext unterscheiden und bleibt stehen.
 
 Ein Test baut das mitgelieferte, frei erfundene Archiv (`testdata/archive`) öffentlich und durchsucht jede
-Ausgabedatei samt zip-Inhalt nach Namen, Geburtsdaten und Texten der lebenden und privaten Testpersonen.
+Ausgabedatei samt zip-Inhalt und öffentlichem GEDCOM nach Namen, Geburtsdaten und Texten der lebenden und privaten
+Testpersonen sowie nach Ordner- und Dateinamen einer verlinkten Datei neben dem Archiv.
 
 ## Grenzen
 

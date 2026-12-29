@@ -431,6 +431,8 @@ func (s *site) parse() error {
 		"sev":        func(f check.Finding) string { return f.Severity.Symbol() + " " + s.t("sev."+f.Severity.Key()) },
 		"sevclass":   func(f check.Finding) string { return f.Severity.Key() },
 		"public":     func() bool { return s.a.Public },
+		"plain":      s.plain,
+		"urls":       s.urls,
 		"lang":       func() string { return s.lang },
 		"title":      func() string { return s.a.Config.Title },
 		"version":    func() string { return s.opt.Version },
