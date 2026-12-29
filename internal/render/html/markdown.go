@@ -12,6 +12,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 
 	"github.com/Ollornog/kinfile/internal/linked"
+	"github.com/Ollornog/kinfile/internal/model"
 )
 
 var md = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Strikethrough, extension.Linkify))
@@ -38,6 +39,9 @@ func (s *site) markdown(body, base string) template.HTML {
 	out = s.privateFrames(out)
 	out = externalImages(out)
 	out = s.rewriteURLs(out, base)
+	if s.a.Public {
+		out = s.withholdPaths(out, base)
+	}
 	out = s.textRefs(out)
 	return template.HTML(out)
 }
@@ -95,32 +99,121 @@ func (s *site) rewriteURLs(h, base string) string {
 	h = attrRe.ReplaceAllStringFunc(h, func(m string) string {
 		sub := attrRe.FindStringSubmatch(m)
 		attr, raw := sub[1], htmlstd.UnescapeString(sub[2])
+		// (goldmark already drops file: and other dangerous URLs from rendered links.)
 		if schemeRe.MatchString(raw) {
 			if attr == "src" && !strings.HasPrefix(raw, "data:") {
 				return `data-blocked-src="` + template.HTMLEscapeString(raw) + `"`
 			}
 			return m
 		}
-		target, frag, ok := linked.Target(base, raw)
+		u, ok := s.linkURL(base, raw)
 		if !ok {
 			return m
-		}
-		u := ""
-		if linked.Outside(target) {
-			u = s.linkedURL(target)
-		}
-		if u == "" {
-			u = s.urlForArchivePath(target)
 		}
 		if u == "" {
 			return attr + `="#" data-withheld="1"`
 		}
-		if frag != "" {
-			u += "#" + frag
-		}
 		return attr + `="` + template.HTMLEscapeString(u) + `"`
 	})
 	return h
+}
+
+// linkURL is the one place that decides where a link destination raw, written in the archive file base, leads in
+// this edition. The HTML pages and the public GEDCOM (see PublicLinks) both ask it, so they withhold the same
+// targets. ok is false for a destination that stays as written (a URL with a scheme, a fragment); u is "" for a
+// withheld target. The public edition withholds every target outside the archive, every Markdown file without a
+// public page, every file it does not publish, absolute paths and file: URLs (they name places on the author's
+// machine).
+func (s *site) linkURL(base, raw string) (u string, ok bool) {
+	if s.a.Public && (strings.HasPrefix(raw, "/") || isFileURL(raw)) {
+		return "", true
+	}
+	target, frag, ok := linked.Target(base, raw)
+	if !ok {
+		return "", false
+	}
+	if linked.Outside(target) {
+		u = s.linkedURL(target)
+	}
+	if u == "" {
+		u = s.urlForArchivePath(target)
+	}
+	if u != "" && frag != "" {
+		u += "#" + frag
+	}
+	return u, true
+}
+
+func isFileURL(raw string) bool { return strings.HasPrefix(strings.ToLower(raw), "file:") }
+
+// PublicLinks returns the link decision of the public edition of a (see linkURL) for texts outside the HTML pages,
+// such as the public GEDCOM: base is the archive file a text comes from. It returns nil for an archive that is not
+// the public copy; the internal edition keeps its texts as written.
+func PublicLinks(a *model.Archive) func(base, dest string) (string, bool) {
+	if !a.Public {
+		return nil
+	}
+	s := &site{a: a, lang: a.Config.Lang, copies: map[string]string{}, linked: map[string]string{},
+		pageByPath: map[string]string{}, pageURL: map[*model.Page]string{}}
+	s.mapPages()
+	return s.linkURL
+}
+
+// withholdPaths rewrites plain-text paths (./… and ../…) in the text nodes of rendered Markdown by the link decision
+// (linkURL), so a path written as text is withheld like a link to it.
+func (s *site) withholdPaths(h, base string) string {
+	resolve := func(dest string) (string, bool) { return s.linkURL(base, dest) }
+	marker := s.t("ui.withheldlink")
+	var b strings.Builder
+	for len(h) > 0 {
+		lt := strings.IndexByte(h, '<')
+		if lt < 0 {
+			lt = len(h)
+		}
+		text := htmlstd.UnescapeString(h[:lt])
+		if r := linked.RewritePaths(text, resolve, "["+marker+"]"); r != text {
+			b.WriteString(template.HTMLEscapeString(r))
+		} else {
+			b.WriteString(h[:lt])
+		}
+		h = h[lt:]
+		gt := strings.IndexByte(h, '>')
+		if gt < 0 {
+			b.WriteString(h)
+			break
+		}
+		b.WriteString(h[:gt+1])
+		h = h[gt+1:]
+	}
+	return b.String()
+}
+
+// plain applies the link decision to a plain-text field (event value and note, citation, rights note, parent
+// note): in the public edition a withheld path written as text becomes the marker. Such fields have no record file
+// to resolve from in the public copy, so paths resolve from the archive root.
+func (s *site) plain(text string) string {
+	if !s.a.Public {
+		return text
+	}
+	resolve := func(dest string) (string, bool) { return s.linkURL("", dest) }
+	return linked.RewritePaths(text, resolve, "["+s.t("ui.withheldlink")+"]")
+}
+
+// urls returns the URLs of a source the edition shows: the public edition leaves out relative and absolute paths it
+// withholds (a URL with a scheme stays).
+func (s *site) urls(in []string) []string {
+	if !s.a.Public {
+		return in
+	}
+	var out []string
+	for _, u := range in {
+		if v, ok := s.linkURL("", u); !ok {
+			out = append(out, u)
+		} else if v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // urlForArchivePath returns the output URL for an archive-relative path: a generated page for

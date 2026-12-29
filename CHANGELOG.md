@@ -37,6 +37,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Public GEDCOM: links in record texts no longer show their paths. The GEDCOM wrote texts as raw Markdown, so a link
+  to a file in a neighbouring folder stood in `NOTE` with its folder and file name. Now the public GEDCOM asks the
+  same decision as the public HTML (one function for both): inline links and images, reference definitions,
+  `href`/`src` of raw HTML and plain-text paths starting with `./` or `../` keep their text, lose a withheld path and
+  read `[not public]` (`[nicht öffentlich]`) instead; published targets point at their copy in the public edition.
+  This covers record texts, event values and notes, citations and source URLs. The internal GEDCOM is unchanged.
+- Public edition: absolute paths and `file:` URLs in texts are withheld (they name places on the author's machine);
+  plain-text paths in record texts, event values and notes, citations and rights notes read `[nicht öffentlich]`;
+  withheld source URLs are left out. The leak test covers the neighbouring folder and file name in HTML, GEDCOM and
+  zip.
 - Tree: a person with several partners no longer looks as if two of the partners were a couple. Partners stand in
   the order the couples began (engagement or marriage date, else the eldest child's birth, undated ones last),
   first right, second left, then alternating further out; a partner beyond another one is reached by a line from

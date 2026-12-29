@@ -64,7 +64,7 @@
 <td>{{evlabel .E}}{{if .E.Preferred}} <span class="badge">★ {{t "ui.preferred"}}</span>{{end}}{{if .Alternative}} <span class="badge">↔ {{t "ui.alternative"}}</span>{{end}}{{if .E.Private}} <span class="badge">🔒 {{t "ui.privateev"}}</span>{{end}}</td>
 <td>{{date .E.Date}}</td>
 <td>{{.E.Place}}</td>
-<td>{{.E.Value}}{{if .E.Note}}<div class="note">{{.E.Note}}</div>{{end}}</td>
+<td>{{plain .E.Value}}{{if .E.Note}}<div class="note">{{plain .E.Note}}</div>{{end}}</td>
 <td>{{cites .E}}</td>
 <td>{{status .E}}</td>
 </tr>

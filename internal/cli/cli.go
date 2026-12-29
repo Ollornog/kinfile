@@ -211,7 +211,7 @@ func runBuild(args []string, out io.Writer) error {
 				return ""
 			}
 			return p
-		}); err != nil {
+		}, html.PublicLinks(a)); err != nil {
 			return err
 		}
 		zipPath := outDir + ".zip"
@@ -229,7 +229,8 @@ func runBuild(args []string, out io.Writer) error {
 	return nil
 }
 
-func writeGedcom(a *model.Archive, file string, filePath func(string) string) error {
+// writeGedcom writes the GEDCOM file. link is the public edition's link decision (nil for the internal GEDCOM).
+func writeGedcom(a *model.Archive, file string, filePath func(string) string, link func(base, dest string) (string, bool)) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
@@ -237,7 +238,7 @@ func writeGedcom(a *model.Archive, file string, filePath func(string) string) er
 	if err != nil {
 		return err
 	}
-	if err := gedcom.Write(f, a, gedcom.Options{FilePath: filePath, Version: Version}); err != nil {
+	if err := gedcom.Write(f, a, gedcom.Options{FilePath: filePath, Version: Version, Link: link}); err != nil {
 		f.Close()
 		return err
 	}
@@ -258,6 +259,7 @@ func runGedcom(args []string, out io.Writer) error {
 	base := filepath.Join(a.Root, a.Config.Dirs.Output)
 	name := "kinfile.ged"
 	var fp func(string) string
+	var link func(base, dest string) (string, bool)
 	if public {
 		a = redact.Public(a)
 		name = "kinfile-public.ged"
@@ -279,6 +281,15 @@ func runGedcom(args []string, out io.Writer) error {
 			}
 			return a.Config.OutputPublic + "/" + html.PublicFilePath(rel)
 		}
+		// Links lead where kinfile build --public puts their targets, seen from the GEDCOM next to that folder.
+		pub := html.PublicLinks(a)
+		link = func(base, dest string) (string, bool) {
+			out, ok := pub(base, dest)
+			if ok && out != "" {
+				out = a.Config.OutputPublic + "/" + out
+			}
+			return out, ok
+		}
 	} else {
 		fp = func(rel string) string {
 			p, err := filepath.Rel(base, filepath.Join(a.Root, filepath.FromSlash(rel)))
@@ -289,7 +300,7 @@ func runGedcom(args []string, out io.Writer) error {
 		}
 	}
 	file := filepath.Join(base, name)
-	if err := writeGedcom(a, file, fp); err != nil {
+	if err := writeGedcom(a, file, fp, link); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "GEDCOM: %s (%d people, %d families, %d sources)\n", file, len(a.People), len(a.Families), len(a.Sources))

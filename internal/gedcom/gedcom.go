@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Ollornog/kinfile/internal/i18n"
+	"github.com/Ollornog/kinfile/internal/linked"
 	"github.com/Ollornog/kinfile/internal/model"
 )
 
@@ -20,6 +21,11 @@ type Options struct {
 	FilePath func(rel string) string
 	// Version is written into the header.
 	Version string
+	// Link, if set, decides where a link destination dest in a text from the archive file base leads (the public
+	// edition's decision, html.PublicLinks): ok false keeps it as written, "" withholds it. Every free text (record
+	// texts, event values and notes, citations, URLs) then goes through it: a withheld link keeps its text and gets
+	// the marker "[not public]" in place of its path. Without Link, texts are written as they are (internal).
+	Link func(base, dest string) (out string, ok bool)
 }
 
 var personTags = map[string]string{
@@ -34,8 +40,18 @@ var familyTags = map[string]string{"engagement": "ENGA", "marriage": "MARR", "di
 var valueTags = map[string]bool{"OCCU": true, "EDUC": true, "RELI": true}
 
 type writer struct {
-	w   io.Writer
-	err error
+	w      io.Writer
+	err    error
+	link   func(base, dest string) (string, bool)
+	marker string
+}
+
+// text applies the link decision (Options.Link) to a free text written in the archive file base.
+func (w *writer) text(base, s string) string {
+	if w.link == nil {
+		return s
+	}
+	return linked.RewriteMarkdown(s, func(dest string) (string, bool) { return w.link(base, dest) }, w.marker)
 }
 
 // line writes one GEDCOM line, splitting long values with CONC and newlines with CONT.
@@ -91,10 +107,25 @@ func split(s string, n int) []string {
 
 func xref(id string) string { return "@" + id + "@" }
 
+// url applies the link decision to a URL of a source: a withheld one becomes the marker.
+func (w *writer) url(base, u string) string {
+	if w.link == nil {
+		return u
+	}
+	out, ok := w.link(base, u)
+	switch {
+	case !ok:
+		return u
+	case out == "":
+		return w.marker
+	}
+	return out
+}
+
 // Write writes the archive as GEDCOM.
 func Write(out io.Writer, a *model.Archive, opt Options) error {
-	w := &writer{w: out}
 	lang := a.Config.Lang
+	w := &writer{w: out, link: opt.Link, marker: "[" + i18n.T(lang, "ui.withheldlink") + "]"}
 	w.line(0, "HEAD", "")
 	w.line(1, "SOUR", "KINFILE")
 	if opt.Version != "" {
@@ -219,7 +250,7 @@ func writePerson(w *writer, a *model.Archive, p *model.Person, fams []*model.Fam
 		w.line(1, "SEX", "U")
 	}
 	for _, e := range ordered(p.Events) {
-		writeEvent(w, a, e, personTags, opt)
+		writeEvent(w, a, e, personTags, p.Path)
 	}
 	for _, l := range famc {
 		w.line(1, "FAMC", xref(l.FamilyID))
@@ -247,7 +278,7 @@ func writePerson(w *writer, a *model.Archive, p *model.Person, fams []*model.Fam
 		writeObje(w, 1, ph, opt)
 	}
 	if body := strings.TrimSpace(p.Body); body != "" {
-		w.line(1, "NOTE", body)
+		w.line(1, "NOTE", w.text(p.Path, body))
 	}
 }
 
@@ -260,7 +291,7 @@ func ordered(events []model.Event) []model.Event {
 	return out
 }
 
-func writeEvent(w *writer, a *model.Archive, e model.Event, tags map[string]string, opt Options) {
+func writeEvent(w *writer, a *model.Archive, e model.Event, tags map[string]string, base string) {
 	tag, ok := tags[e.Type]
 	typ := ""
 	if !ok {
@@ -275,7 +306,7 @@ func writeEvent(w *writer, a *model.Archive, e model.Event, tags map[string]stri
 	}
 	val := ""
 	if valueTags[tag] {
-		val = e.Value
+		val = w.text(base, e.Value)
 	} else if tag == "DEAT" || tag == "BIRT" || tag == "MARR" {
 		if e.Date == "" && e.Place == "" {
 			val = "Y"
@@ -293,9 +324,9 @@ func writeEvent(w *writer, a *model.Archive, e model.Event, tags map[string]stri
 	}
 	if e.Value != "" && !valueTags[tag] {
 		if tag == "RESI" {
-			w.line(2, "ADDR", e.Value)
+			w.line(2, "ADDR", w.text(base, e.Value))
 		} else {
-			w.line(2, "NOTE", e.Value)
+			w.line(2, "NOTE", w.text(base, e.Value))
 		}
 	}
 	status := a.EventStatus(&e)
@@ -321,7 +352,7 @@ func writeEvent(w *writer, a *model.Archive, e model.Event, tags map[string]stri
 		notes = append(notes, "Preferred")
 	}
 	if e.Note != "" {
-		notes = append(notes, e.Note)
+		notes = append(notes, w.text(base, e.Note))
 	}
 	if len(notes) > 0 {
 		w.line(2, "NOTE", strings.Join(notes, "\n"))
@@ -376,10 +407,10 @@ func writeFamily(w *writer, a *model.Archive, f *model.Family, opt Options) {
 		w.line(1, "CHIL", xref(c))
 	}
 	for _, e := range ordered(f.Events) {
-		writeEvent(w, a, e, familyTags, opt)
+		writeEvent(w, a, e, familyTags, f.Path)
 	}
 	if body := strings.TrimSpace(f.Body); body != "" {
-		w.line(1, "NOTE", body)
+		w.line(1, "NOTE", w.text(f.Path, body))
 	}
 }
 
@@ -432,17 +463,19 @@ func writeSource(w *writer, a *model.Archive, s *model.Source, repos repoIndex, 
 	}
 	var notes []string
 	if s.Citation != "" {
-		notes = append(notes, s.Citation)
+		notes = append(notes, w.text(s.Path, s.Citation))
 	}
 	if s.Date != "" {
 		notes = append(notes, "Date: "+(&model.Event{Date: s.Date}).ParsedDate().Format(a.Config.Lang))
 	}
-	notes = append(notes, s.URLs...)
+	for _, u := range s.URLs {
+		notes = append(notes, w.url(s.Path, u))
+	}
 	if len(notes) > 0 {
 		w.line(1, "NOTE", strings.Join(notes, "\n"))
 	}
 	if body := strings.TrimSpace(s.Body); body != "" {
-		w.line(1, "TEXT", body)
+		w.line(1, "TEXT", w.text(s.Path, body))
 	}
 	for _, f := range s.Files() {
 		writeObje(w, 1, f, opt)

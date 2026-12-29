@@ -123,11 +123,11 @@
 {{if $s.Author}}<dt>{{t "ui.author"}}</dt><dd>{{$s.Author}}</dd>{{end}}
 {{if $s.Repository}}<dt>{{t "ui.repository"}}</dt><dd>{{$s.Repository}}</dd>{{end}}
 {{if $s.CallNumber}}<dt>{{t "ui.callnumber"}}</dt><dd>{{$s.CallNumber}}</dd>{{end}}
-{{if $s.Citation}}<dt>{{t "ui.citation"}}</dt><dd><q>{{$s.Citation}}</q></dd>{{end}}
-{{if $s.URLs}}<dt>{{t "ui.links"}}</dt><dd>{{range $s.URLs}}<a href="{{.}}" rel="noopener noreferrer">{{.}}</a><br>{{end}}</dd>{{end}}
+{{if $s.Citation}}<dt>{{t "ui.citation"}}</dt><dd><q>{{plain $s.Citation}}</q></dd>{{end}}
+{{with urls $s.URLs}}<dt>{{t "ui.links"}}</dt><dd>{{range .}}<a href="{{.}}" rel="noopener noreferrer">{{.}}</a><br>{{end}}</dd>{{end}}
 {{if or $s.Quality.Source $s.Quality.Information}}<dt>{{t "ui.quality"}}</dt><dd>{{$s.Quality.Source}}{{if $s.Quality.Information}} / {{$s.Quality.Information}}{{end}}</dd>{{end}}
 {{if $s.Received}}<dt>{{t "ui.received"}}</dt><dd>{{date $s.Received}}</dd>{{end}}
-<dt>{{t "ui.rights"}}</dt><dd>{{if $s.Rights.Shareable}}{{t "ui.share.yes"}}{{else}}{{t "ui.share.no"}}{{end}}{{if $s.Rights.Note}}<br>{{$s.Rights.Note}}{{end}}{{if $s.Private}}<br>🔒 {{t "ui.privateev"}}{{end}}</dd>
+<dt>{{t "ui.rights"}}</dt><dd>{{if $s.Rights.Shareable}}{{t "ui.share.yes"}}{{else}}{{t "ui.share.no"}}{{end}}{{if $s.Rights.Note}}<br>{{plain $s.Rights.Note}}{{end}}{{if $s.Private}}<br>🔒 {{t "ui.privateev"}}{{end}}</dd>
 </dl>
 <p class="actions noprint"><button type="button" class="button" data-print>🖨 {{t "ui.print"}}</button></p></header>
 {{if $v.Findings}}<section><h2>{{t "ui.findings"}}</h2>{{template "findinglist" $v.Findings}}</section>{{end}}
@@ -142,7 +142,7 @@
 {{template "foot" .}}{{end}}
 
 {{define "tlrows"}}<div class="table-wrap"><table class="list"><thead><tr><th>{{t "ui.date"}}</th><th>{{t "ui.event"}}</th><th>{{t "ui.name"}}</th><th>{{t "ui.place"}}</th><th>{{t "ui.value"}}</th><th>{{t "ui.status"}}</th></tr></thead><tbody>
-{{range .}}<tr><td>{{if .Date}}{{.Date}}{{else}}<span class="muted">{{t "ui.undated"}}</span>{{end}}</td><td>{{.Event}}</td><td>{{.Who}}</td><td>{{.Place}}</td><td>{{.Value}}</td><td>{{.Stat}}</td></tr>
+{{range .}}<tr><td>{{if .Date}}{{.Date}}{{else}}<span class="muted">{{t "ui.undated"}}</span>{{end}}</td><td>{{.Event}}</td><td>{{.Who}}</td><td>{{.Place}}</td><td>{{plain .Value}}</td><td>{{.Stat}}</td></tr>
 {{end}}</tbody></table></div>{{end}}
 
 {{define "timeline"}}{{template "head" .}}
