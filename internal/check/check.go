@@ -113,7 +113,7 @@ func RunWith(r *load.Result, h *seal.Hasher) []Finding {
 		c.source(s)
 	}
 	c.textRefs(r)
-	c.outsideLinks(r)
+	c.copiedLinks(r)
 	c.forbiddenChars(r)
 	c.publicFirstNames()
 	c.namesMaps()
@@ -456,10 +456,11 @@ func (c *checker) textRefs(r *load.Result) {
 	}
 }
 
-// outsideLinks notes links to files outside the archive root that the internal edition cannot copy: folders,
-// missing targets and symbolic links or other special files. They stay as written; never an error, since the
-// neighbouring folders are often not present where the archive is checked.
-func (c *checker) outsideLinks(r *load.Result) {
+// copiedLinks notes links the internal edition would copy (linked.Copied: outside the archive root, or inside it but
+// not in the sources or output folder) but cannot: folders, missing targets and symbolic links or other special
+// files. They stay as written; never an error, since the neighbouring folders are often not present where the
+// archive is checked.
+func (c *checker) copiedLinks(r *load.Result) {
 	files := make([]string, 0, len(r.Texts))
 	for f := range r.Texts {
 		files = append(files, f)
@@ -474,7 +475,7 @@ func (c *checker) outsideLinks(r *load.Result) {
 		seen := map[string]bool{}
 		for _, dest := range linked.Destinations(body) {
 			rel, _, ok := linked.Target(file, dest)
-			if !ok || !linked.Outside(rel) || seen[rel] {
+			if !ok || !linked.Copied(rel, c.a.Config.Dirs.Sources, c.a.Config.Dirs.Output) || seen[rel] {
 				continue
 			}
 			seen[rel] = true

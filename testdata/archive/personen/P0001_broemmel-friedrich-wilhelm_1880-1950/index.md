@@ -27,3 +27,4 @@ Fritz war Schmied in Kleinweiler [Q0003: S. 1]. Er heiratete 1905 [P0002], siehe
 Ein Foto aus dem Turnverein zeigt ihn [Q0004].
 Ein [Brief vom Onkel](../../../nachbarordner/briefe/brief-vom-onkel.txt) liegt neben dem Archiv,
 weitere Briefe im [Ordner](../../../nachbarordner/briefe/).
+Die [Abschrift seiner Taufe](../../recherche/abschrift-taufbuch.txt) liegt in der Recherche.

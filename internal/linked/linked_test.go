@@ -166,3 +166,23 @@ func TestSyncDistrustsFreshFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestCopied(t *testing.T) {
+	for rel, want := range map[string]bool{
+		"../letters/a.pdf":                  true,  // outside the archive
+		"../letters/a.md":                   true,  // outside the archive, also Markdown
+		"research/transcript.txt":           true,  // inside, no page, not in a folder that stays
+		"people/P0001_x/photos/a.png":       true,  // inside, linked from a text
+		"research":                          true,  // a folder: Stat tells, Sync never sees it
+		"research/notes.md":                 false, // Markdown inside: a page or withheld
+		"sources/Q0001_x/original/scan.png": false, // sources stay in the archive
+		"sources":                           false,
+		"output/internal/index.html":        false, // the output never copies itself
+		"sources-old/a.txt":                 true,  // only the folder itself stays, not a name prefix
+		".":                                 false, // the archive root
+	} {
+		if got := Copied(rel, "sources", "output/"); got != want {
+			t.Errorf("Copied(%q) = %v, want %v", rel, got, want)
+		}
+	}
+}

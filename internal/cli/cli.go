@@ -184,7 +184,7 @@ func runBuild(args []string, out io.Writer) error {
 		a = redact.Public(a)
 	}
 	outDir := outputDir(a, public)
-	// The internal edition keeps its copies of linked files outside the archive, so unchanged ones are not
+	// The internal edition keeps its copies of linked files (linked.Copied), so unchanged ones are not
 	// written again; the public edition is cleared completely and never holds such copies.
 	var keep []string
 	if !public {
@@ -223,7 +223,7 @@ func runBuild(args []string, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "internal edition: %s (%d files)\nopen %s\n", outDir, len(files), filepath.Join(outDir, "index.html"))
 	if st := res.Linked; st.Copied+st.Unchanged+st.Removed > 0 {
-		fmt.Fprintf(out, "linked files outside the archive: %d copied, %d unchanged, %d removed (%s/)\n",
+		fmt.Fprintf(out, "linked files: %d copied, %d unchanged, %d removed (%s/)\n",
 			st.Copied, st.Unchanged, st.Removed, linked.Dir)
 	}
 	return nil

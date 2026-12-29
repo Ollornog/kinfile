@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Linked files inside the archive: the internal edition also copies a regular file inside the archive that a record
+  or page links and that the edition does not render, typically a transcript or PDF in the research folder, into
+  `linked/<hash>/<file name>` (same cache, cleanup and `check` notices as files outside the archive). Markdown files
+  and everything in the sources folder (`dirs.sources`) and the output folder are not copied: links to originals of
+  sources keep pointing into the archive as before. Folder links are not copied and get no listing. The public
+  edition copies nothing; the leak test covers a linked research file's name and content in HTML, GEDCOM and zip.
 - Files outside the archive: the internal edition copies every regular file that a record or page links relatively
   outside the archive root into `linked/<hash>/<file name>` and links the copy, so the edition is complete on its own
   (offline and on a web server, without the neighbouring folders). A copy is written only when the original's size or
@@ -114,6 +120,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `kinfile check`: the notices `linked_folder`, `linked_missing` and `linked_special` no longer say "outside the
+  archive", since they now also cover links inside it; `build` prints `linked files: … copied, … unchanged, …
+  removed`. README: the section "Files outside the archive" is now "Linked files".
 - Tree: siblings are split by parent couple. Full siblings stay next to the person under both parents; half
   siblings hang from the couple they descend from (the shared parent and their other parent, shown beside that
   parent), paternal ones on the father's side, maternal ones on the mother's, couples in the order of the

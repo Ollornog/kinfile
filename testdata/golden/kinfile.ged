@@ -39,6 +39,7 @@
 2 CONT Ein Foto aus dem Turnverein zeigt ihn [Q0004].
 2 CONT Ein [Brief vom Onkel](../../../nachbarordner/briefe/brief-vom-onkel.txt) liegt neben dem Archiv,
 2 CONT weitere Briefe im [Ordner](../../../nachbarordner/briefe/).
+2 CONT Die [Abschrift seiner Taufe](../../recherche/abschrift-taufbuch.txt) liegt in der Recherche.
 0 @P0002@ INDI
 1 NAME Auguste /Brömmel/
 2 GIVN Auguste
