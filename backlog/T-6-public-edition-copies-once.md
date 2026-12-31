@@ -2,7 +2,7 @@
 id: T-6
 type: Task
 title: The public edition reads each shared original once and rewrites only what changed
-status: offen
+status: erledigt
 milestone: M-4
 points: 5
 tags: [build, public, performance]
