@@ -13,13 +13,14 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Ollornog/kinfile/internal/fsio"
 	"github.com/Ollornog/kinfile/internal/load"
 	"github.com/Ollornog/kinfile/internal/model"
 )
 
 // HashFile returns the hex SHA-256 of a file.
 func HashFile(file string) (string, error) {
-	f, err := os.Open(file)
+	f, err := fsio.Open(file)
 	if err != nil {
 		return "", err
 	}

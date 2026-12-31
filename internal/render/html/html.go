@@ -22,6 +22,7 @@ import (
 
 	"github.com/Ollornog/kinfile/internal/check"
 	"github.com/Ollornog/kinfile/internal/dates"
+	"github.com/Ollornog/kinfile/internal/fsio"
 	"github.com/Ollornog/kinfile/internal/i18n"
 	"github.com/Ollornog/kinfile/internal/linked"
 	"github.com/Ollornog/kinfile/internal/model"
@@ -41,6 +42,10 @@ type Options struct {
 	// Findings are shown on the findings page and on record pages (internal builds only).
 	Findings []check.Finding
 	Version  string
+	// Mirror, if set, is called once for every original that is copied into the edition (output-relative
+	// path) and returns a second destination that receives the same bytes while the original is read:
+	// the public build feeds its zip with it, so the zip does not read the copy again.
+	Mirror func(rel string) (io.Writer, error)
 }
 
 type site struct {
@@ -235,7 +240,15 @@ func (s *site) copyFiles() error {
 	for _, rel := range keys {
 		src := filepath.Join(s.a.Root, filepath.FromSlash(rel))
 		dst := filepath.Join(s.opt.OutDir, filepath.FromSlash(s.copies[rel]))
-		if err := copyFile(src, dst); err != nil {
+		var mirror io.Writer
+		if s.opt.Mirror != nil {
+			w, err := s.opt.Mirror(s.copies[rel])
+			if err != nil {
+				return err
+			}
+			mirror = w
+		}
+		if err := copyFile(src, dst, mirror); err != nil {
 			return err
 		}
 		s.written = append(s.written, s.copies[rel])
@@ -272,11 +285,12 @@ func (s *site) syncLinked() error {
 	return nil
 }
 
-func copyFile(src, dst string) error {
+// copyFile copies src to dst in one read of src; mirror (may be nil) receives the same bytes.
+func copyFile(src, dst string, mirror io.Writer) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	in, err := os.Open(src)
+	in, err := fsio.Open(src)
 	if err != nil {
 		return err
 	}
@@ -285,7 +299,11 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
+	var w io.Writer = out
+	if mirror != nil {
+		w = io.MultiWriter(out, mirror)
+	}
+	if _, err := io.Copy(w, in); err != nil {
 		out.Close()
 		return err
 	}

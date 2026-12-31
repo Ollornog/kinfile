@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Ollornog/kinfile/internal/check"
+	"github.com/Ollornog/kinfile/internal/fsio"
 	"github.com/Ollornog/kinfile/internal/gedcom"
 	"github.com/Ollornog/kinfile/internal/linked"
 	"github.com/Ollornog/kinfile/internal/load"
@@ -193,7 +194,18 @@ func runBuild(args []string, out io.Writer) error {
 	if err := html.PrepareDir(outDir, keep...); err != nil {
 		return err
 	}
-	res, err := html.Build(a, html.Options{OutDir: outDir, Findings: fs, Version: Version})
+	opt := html.Options{OutDir: outDir, Findings: fs, Version: Version}
+	// The public zip is filled while the originals are copied into the folder: each original is read once.
+	var zs *zipSink
+	if public {
+		zs, err = newZipSink(outDir, outDir+".zip")
+		if err != nil {
+			return err
+		}
+		defer zs.abort()
+		opt.Mirror = zs.add
+	}
+	res, err := html.Build(a, opt)
 	if err != nil {
 		return err
 	}
@@ -214,11 +226,10 @@ func runBuild(args []string, out io.Writer) error {
 		}, html.PublicLinks(a)); err != nil {
 			return err
 		}
-		zipPath := outDir + ".zip"
-		if err := zipDir(outDir, zipPath); err != nil {
+		if err := zs.finish(); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "public edition: %s (%d files)\nzip: %s\n", outDir, len(files)+1, zipPath)
+		fmt.Fprintf(out, "public edition: %s (%d files)\nzip: %s\n", outDir, len(files)+1, zs.path)
 		return nil
 	}
 	fmt.Fprintf(out, "internal edition: %s (%d files)\nopen %s\n", outDir, len(files), filepath.Join(outDir, "index.html"))
@@ -307,56 +318,85 @@ func runGedcom(args []string, out io.Writer) error {
 	return nil
 }
 
-func zipDir(dir, zipPath string) error {
+// zipSink writes the zip of the public edition. Originals arrive through add while they are copied into the
+// folder (one read); finish adds the generated files (pages, assets, GEDCOM) from the folder, sorted.
+type zipSink struct {
+	dir, path, tmp string
+	f              *os.File
+	zw             *zip.Writer
+	prefix         string
+	added          map[string]bool
+	done           bool
+}
+
+func newZipSink(dir, zipPath string) (*zipSink, error) {
 	tmp := zipPath + ".tmp"
 	f, err := os.Create(tmp)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	zw := zip.NewWriter(f)
-	prefix := filepath.Base(dir)
+	return &zipSink{dir: dir, path: zipPath, tmp: tmp, f: f, zw: zip.NewWriter(f), prefix: filepath.Base(dir),
+		added: map[string]bool{}}, nil
+}
+
+// add starts the entry of an output-relative path and returns its writer.
+func (z *zipSink) add(rel string) (io.Writer, error) {
+	z.added[rel] = true
+	return z.zw.Create(z.prefix + "/" + rel)
+}
+
+// abort removes the unfinished zip (a no-op after finish).
+func (z *zipSink) abort() {
+	if z.done {
+		return
+	}
+	z.f.Close()
+	os.Remove(z.tmp)
+}
+
+func (z *zipSink) finish() error {
 	var files []string
-	err = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+	err := filepath.WalkDir(z.dir, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if !d.IsDir() && d.Name() != html.MarkerFile {
+		if d.IsDir() || d.Name() == html.MarkerFile {
+			return nil
+		}
+		rel, _ := filepath.Rel(z.dir, p)
+		if !z.added[filepath.ToSlash(rel)] {
 			files = append(files, p)
 		}
 		return nil
 	})
 	if err != nil {
-		f.Close()
 		return err
 	}
 	sort.Strings(files)
 	for _, p := range files {
-		rel, _ := filepath.Rel(dir, p)
-		w, err := zw.Create(prefix + "/" + filepath.ToSlash(rel))
+		rel, _ := filepath.Rel(z.dir, p)
+		w, err := z.zw.Create(z.prefix + "/" + filepath.ToSlash(rel))
 		if err != nil {
-			f.Close()
 			return err
 		}
-		in, err := os.Open(p)
+		in, err := fsio.Open(p)
 		if err != nil {
-			f.Close()
 			return err
 		}
 		_, err = io.Copy(w, in)
 		in.Close()
 		if err != nil {
-			f.Close()
 			return err
 		}
 	}
-	if err := zw.Close(); err != nil {
-		f.Close()
+	if err := z.zw.Close(); err != nil {
 		return err
 	}
-	if err := f.Close(); err != nil {
+	if err := z.f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, zipPath)
+	z.done = true
+	return os.Rename(z.tmp, z.path)
 }
 
 func runSeal(args []string, out io.Writer) error {

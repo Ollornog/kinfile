@@ -120,6 +120,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `kinfile build --public` reads each shared original once: the zip is filled while the original is copied into
+  the public folder, instead of reading every copy again afterwards (a second read and write pass over all
+  originals; on a slow mount the largest part of the build). An unfinished zip is removed. The zip lists the
+  originals first, then the generated files. `TestPublicBuildReadsEachOriginalOnce` counts the reads through the
+  new `internal/fsio` hook (T-6).
 - `kinfile check`: the notices `linked_folder`, `linked_missing` and `linked_special` no longer say "outside the
   archive", since they now also cover links inside it; `build` prints `linked files: … copied, … unchanged, …
   removed`. README: the section "Files outside the archive" is now "Linked files".

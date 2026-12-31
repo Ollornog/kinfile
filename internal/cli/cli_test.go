@@ -13,9 +13,11 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/Ollornog/kinfile/internal/fsio"
 	"github.com/Ollornog/kinfile/internal/version"
 )
 
@@ -739,4 +741,85 @@ func TestMapPagePublicHidesHiddenPeople(t *testing.T) {
 	if !contains(isel, "P0005") || contains(sel, "P0005") {
 		t.Errorf("P0005 internal %v, public %v", isel, sel)
 	}
+}
+
+// countOpens counts every read-open through fsio while fn runs (fsio is what reads originals and their copies).
+func countOpens(t *testing.T, fn func()) map[string]int {
+	t.Helper()
+	var mu sync.Mutex
+	opens := map[string]int{}
+	orig := fsio.Open
+	fsio.Open = func(name string) (*os.File, error) {
+		mu.Lock()
+		opens[name]++
+		mu.Unlock()
+		return orig(name)
+	}
+	defer func() { fsio.Open = orig }()
+	fn()
+	return opens
+}
+
+// On a slow mount every read counts: the public edition reads each shared original at most once, also when it
+// builds the zip, and a second build of an unchanged archive reads no checksum source again (T-6).
+func TestPublicBuildReadsEachOriginalOnce(t *testing.T) {
+	dir := copyTestdata(t)
+	ageFiles(t, dir) // the checksum cache takes the originals only if they are older than two seconds
+	if code, out := run(t, "check", dir); code > 1 {
+		t.Fatal(out)
+	}
+	pubDir := filepath.Join(dir, "ausgabe", "oeffentlich")
+	for _, round := range []string{"first", "second (unchanged archive)"} {
+		opens := countOpens(t, func() {
+			if code, out := run(t, "build", dir, "--public"); code != 0 {
+				t.Fatal(out)
+			}
+		})
+		// Originals: files of the edition that have a byte-equal twin (same name) in the archive.
+		originals := 0
+		for _, f := range readTree(t, pubDir) {
+			if strings.Contains(f.name, "!") {
+				continue
+			}
+			src := findOriginal(t, dir, f)
+			if src == "" {
+				continue
+			}
+			originals++
+			if n := opens[src]; n > 1 {
+				t.Errorf("%s: original %s read %d times", round, src, n)
+			}
+			if n := opens[filepath.Join(pubDir, f.name)]; n > 0 {
+				t.Errorf("%s: the copy of %s was read again %d times (the zip must not re-read it)", round, src, n)
+			}
+		}
+		if originals == 0 {
+			t.Fatalf("%s: no shared original found in the public edition; the test checks nothing", round)
+		}
+		total := 0
+		for _, n := range opens {
+			total += n
+		}
+		t.Logf("%s build: %d originals, %d opens in all", round, originals, total)
+	}
+}
+
+// findOriginal returns the archive file (outside the output folder) that has the same name and content as f.
+func findOriginal(t *testing.T, dir string, f outFile) string {
+	t.Helper()
+	var hit string
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || hit != "" {
+			return nil
+		}
+		if strings.Contains(p, string(filepath.Separator)+"ausgabe"+string(filepath.Separator)) ||
+			filepath.Base(p) != filepath.Base(f.name) {
+			return nil
+		}
+		if b, err := os.ReadFile(p); err == nil && bytes.Equal(b, f.data) {
+			hit = p
+		}
+		return nil
+	})
+	return hit
 }
