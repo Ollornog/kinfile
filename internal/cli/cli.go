@@ -149,7 +149,7 @@ func runCheck(args []string, out io.Writer) error {
 	}
 	a := r.Archive
 	report := filepath.Join(a.Root, a.Config.ReportFile)
-	if err := os.WriteFile(report, []byte(check.Report(a, fs)), 0o644); err != nil {
+	if err := fsio.WriteFile(report, []byte(check.Report(a, fs))); err != nil {
 		return err
 	}
 	n := check.Count(fs)
@@ -185,13 +185,13 @@ func runBuild(args []string, out io.Writer) error {
 		a = redact.Public(a)
 	}
 	outDir := outputDir(a, public)
-	// The internal edition keeps its copies of linked files (linked.Copied), so unchanged ones are not
-	// written again; the public edition is cleared completely and never holds such copies.
+	// A build writes only files whose content changed and prunes the rest afterwards. The internal edition
+	// keeps linked/ (it maintains it itself, see linked.Sync); the public edition holds no such copies.
 	var keep []string
 	if !public {
 		keep = []string{linked.Dir}
 	}
-	if err := html.PrepareDir(outDir, keep...); err != nil {
+	if err := html.PrepareDir(outDir); err != nil {
 		return err
 	}
 	opt := html.Options{OutDir: outDir, Findings: fs, Version: Version}
@@ -226,11 +226,17 @@ func runBuild(args []string, out io.Writer) error {
 		}, html.PublicLinks(a)); err != nil {
 			return err
 		}
+		if err := html.Prune(outDir, append(files, "kinfile-public.ged")); err != nil {
+			return err
+		}
 		if err := zs.finish(); err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "public edition: %s (%d files)\nzip: %s\n", outDir, len(files)+1, zs.path)
 		return nil
+	}
+	if err := html.Prune(outDir, files, keep...); err != nil {
+		return err
 	}
 	fmt.Fprintf(out, "internal edition: %s (%d files)\nopen %s\n", outDir, len(files), filepath.Join(outDir, "index.html"))
 	if st := res.Linked; st.Copied+st.Unchanged+st.Removed > 0 {
@@ -245,12 +251,12 @@ func writeGedcom(a *model.Archive, file string, filePath func(string) string, li
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
-	f, err := os.Create(file)
+	f, err := fsio.Create(file)
 	if err != nil {
 		return err
 	}
 	if err := gedcom.Write(f, a, gedcom.Options{FilePath: filePath, Version: Version, Link: link}); err != nil {
-		f.Close()
+		f.Abort()
 		return err
 	}
 	return f.Close()
@@ -321,21 +327,20 @@ func runGedcom(args []string, out io.Writer) error {
 // zipSink writes the zip of the public edition. Originals arrive through add while they are copied into the
 // folder (one read); finish adds the generated files (pages, assets, GEDCOM) from the folder, sorted.
 type zipSink struct {
-	dir, path, tmp string
-	f              *os.File
-	zw             *zip.Writer
-	prefix         string
-	added          map[string]bool
-	done           bool
+	dir, path string
+	f         *fsio.Writer
+	zw        *zip.Writer
+	prefix    string
+	added     map[string]bool
+	done      bool
 }
 
 func newZipSink(dir, zipPath string) (*zipSink, error) {
-	tmp := zipPath + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := fsio.Create(zipPath)
 	if err != nil {
 		return nil, err
 	}
-	return &zipSink{dir: dir, path: zipPath, tmp: tmp, f: f, zw: zip.NewWriter(f), prefix: filepath.Base(dir),
+	return &zipSink{dir: dir, path: zipPath, f: f, zw: zip.NewWriter(f), prefix: filepath.Base(dir),
 		added: map[string]bool{}}, nil
 }
 
@@ -350,8 +355,7 @@ func (z *zipSink) abort() {
 	if z.done {
 		return
 	}
-	z.f.Close()
-	os.Remove(z.tmp)
+	z.f.Abort()
 }
 
 func (z *zipSink) finish() error {
@@ -392,11 +396,8 @@ func (z *zipSink) finish() error {
 	if err := z.zw.Close(); err != nil {
 		return err
 	}
-	if err := z.f.Close(); err != nil {
-		return err
-	}
 	z.done = true
-	return os.Rename(z.tmp, z.path)
+	return z.f.Close()
 }
 
 func runSeal(args []string, out io.Writer) error {
