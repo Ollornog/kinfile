@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/Ollornog/kinfile/internal/fsio"
 )
 
 // ManifestFile lists, inside Dir, the size and modification time each copy's original had when it was copied.
@@ -95,7 +97,7 @@ func Sync(root, outDir string, files map[string]string) (Stats, error) {
 	if err != nil {
 		return st, err
 	}
-	return st, os.WriteFile(filepath.Join(dir, ManifestFile), b, 0o644)
+	return st, fsio.WriteFile(filepath.Join(dir, ManifestFile), b)
 }
 
 func readManifest(dir string) manifest {

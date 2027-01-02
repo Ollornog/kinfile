@@ -120,6 +120,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `kinfile build` and `build --public` write only what changed (M-4, T-10). They no longer clear the output folder
+  and write everything again: every output file (pages, assets, copies of originals, GEDCOM, the public zip, the
+  check report, the linked-files manifest) is compared with the file already there while it is produced; if the
+  bytes are equal the file is not touched (same inode, same modification time, nothing written), otherwise it is
+  replaced atomically through a temporary file in the same folder. Afterwards the build removes what the edition no
+  longer contains, so the folder still never keeps a stale file. On a synthetic archive with 200 MiB of shared
+  originals a repeated `build --public` wrote 403 MiB before and writes nothing now. Nothing here trusts file
+  metadata: the comparison is by content, so there is no shortcut to force around. `TestBuildWritesNothingUnchanged`
+  builds twice and checks that no file was rewritten, then that a one-sentence change rewrites exactly its page
+  (and the zip).
 - `kinfile build --public` reads each shared original once: the zip is filled while the original is copied into
   the public folder, instead of reading every copy again afterwards (a second read and write pass over all
   originals; on a slow mount the largest part of the build). An unfinished zip is removed. The zip lists the
