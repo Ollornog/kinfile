@@ -2,7 +2,7 @@
 id: M-4
 type: Milestone
 title: "The command chain is fast on slow storage"
-status: offen
+status: erledigt
 created: 2026-12-21
 ---
 
@@ -24,3 +24,8 @@ Measured on 2026-12-21 with a synthetic archive (300 people, 100 families, 100 s
 
 What is left is the public edition: it copies every shared original into its folder and reads the copies again for
 the zip (T-6).
+
+Closed with T-10: a repeated `build` and `build --public` of an unchanged archive write nothing (measured on a
+real archive of 2.4 GiB: before 29 MiB and 705 MiB, after 0 and 0). The price is read traffic of the comparison: the
+public build now also reads its previous copies and zip (about 1.0 GiB read against 0.36 GiB before on that archive;
+the originals are still read once each).
